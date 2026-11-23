@@ -60,6 +60,7 @@ builder.Services.AddSingleton(sp => new StoryDungeonData(
     sp.GetRequiredService<ILogger<StoryDungeonData>>()));
 builder.Services.AddSingleton<Server.MirrorDungeon.MapGenerator>();
 builder.Services.AddSingleton<Server.MirrorDungeon.ThemeFloorPicker>();
+builder.Services.AddSingleton<Server.MirrorDungeon.MdCheats>();
 
 builder.Services.AddSingleton(sp => new NameService(
     config.StaticDataRoot(),
@@ -133,6 +134,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 if (config.Logging.LogBodies)
     app.UseMiddleware<BodyLoggingMiddleware>();
 
+app.UseMiddleware<PacketTraceMiddleware>();
 app.UseMiddleware<UnknownPacketMiddleware>();
 app.UseMiddleware<AuthMiddleware>();
 app.MapControllers();

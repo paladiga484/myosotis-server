@@ -514,3 +514,6 @@ blackforest.json.tmp
 # the mod menu's look (Server/Tweak/Look.cs)
 theme.json
 theme-picture
+
+# the host's Mirror Dungeon overrides (mod menu)
+md-cheats.json

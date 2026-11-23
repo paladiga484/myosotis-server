@@ -36,6 +36,10 @@ public partial class ApiController
             if (!info.spid.Contains(giftId))
                 info.spid.Add(giftId);
 
+        var cheats = HttpContext.RequestServices.GetRequiredService<Server.MirrorDungeon.MdCheats>();
+        if (cheats.Settings.AllGifts)
+            _logger.LogInformation("MD start: every gift for uid {Uid} (+{New})", uid, cheats.GiveAllGifts(save));
+
         if (!await _mirrorSaves.StoreSaveAsync(uid, save))
             return StatusCode(StatusCodes.Status500InternalServerError);
 

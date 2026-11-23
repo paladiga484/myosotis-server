@@ -131,6 +131,54 @@ public sealed class TweakController(
             .Select(u => new UserRow(u.Uid, u.Credential, u.Level, u.Exp, u.Stamina))
             .ToListAsync();
 
+    // ── Mirror Dungeon overrides (server-wide, for this machine's host) ─────────────────
+
+    /// <summary>What is set, what can be: the difficulties, every boss by name, the gift count.</summary>
+    [HttpGet("api/md")]
+    public ActionResult<object> MirrorDungeon([FromServices] Server.MirrorDungeon.MdCheats cheats,
+        [FromServices] MirrorDungeonData data)
+    {
+        var s = cheats.Settings;
+        var bosses = cheats.Bosses();
+        var dungeonId = data.Dungeons.Keys.Select(k => k.Id).DefaultIfEmpty(0).Max();
+        string[] labels = ["normal", "hard", "infinite", "extreme"];
+        return new
+        {
+            allGifts = s.AllGifts,
+            giftCount = cheats.AllGiftIds().Count,
+            difficulty = s.Difficulty,
+            difficulties = cheats.Difficulties(dungeonId)
+                .Select(i => new { idx = i, name = i < labels.Length ? labels[i] : $"type {i}" }),
+            bossStages = s.Bosses,
+            boss = s.Bosses.Count == 0 ? null : bosses.FirstOrDefault(b => b.Stages.Intersect(s.Bosses).Any())?.Name,
+            bosses = bosses.Select(b => new { name = b.Name, stages = b.Stages }),
+        };
+    }
+
+    /// <summary>Saves the overrides (the whole set; they apply from the next run).</summary>
+    [HttpPost("api/md")]
+    public ActionResult<object> SetMirrorDungeon([FromServices] Server.MirrorDungeon.MdCheats cheats,
+        [FromBody] Server.MirrorDungeon.MdCheatSettings settings)
+    {
+        cheats.Save(settings);
+        return new { saved = true };
+    }
+
+    /// <summary>Every gift into the account's run in progress, now (seen when the run is opened again).</summary>
+    [HttpPost("api/md/gifts-now/{uid:long}")]
+    public async Task<ActionResult<object>> GiftsNow(long uid, [FromServices] Server.MirrorDungeon.MdCheats cheats,
+        [FromServices] Database.Repositories.MirrorDungeonRepository saves)
+    {
+        var save = await saves.GetSaveAsync(uid);
+        if (save is null)
+            return new { given = 0, note = "no Mirror Dungeon run in progress" };
+        int added = cheats.GiveAllGifts(save);
+        if (!await saves.StoreSaveAsync(uid, save))
+            return StatusCode(StatusCodes.Status500InternalServerError);
+        logger.LogInformation("MD: every gift put in uid {Uid}'s run (+{New})", uid, added);
+        return new { given = added };
+    }
+
     [HttpGet("api/seed")]
     public ActionResult<SeedDto> GetSeed()
     {

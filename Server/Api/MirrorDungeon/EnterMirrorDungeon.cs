@@ -19,7 +19,9 @@ public partial class ApiController
     {
         var uid = HttpContext.GetUid();
         var dungeonId = req.parameters.dungeonid;
-        var typeIndex = req.parameters.idx;
+        var cheats = HttpContext.RequestServices.GetRequiredService<Server.MirrorDungeon.MdCheats>();
+        // the host's chosen difficulty, when set (mod menu: Mirror Dungeon)
+        var typeIndex = cheats.DifficultyFor(dungeonId, req.parameters.idx);
 
         var dungeon = _mirrorData.GetDungeon(dungeonId, typeIndex);
         if (dungeon is null)
@@ -45,6 +47,10 @@ public partial class ApiController
         var map = _mapGenerator.GenerateRun(
             dungeonId, typeIndex, chosenThemes, seed,
             probeEnum: _config.MirrorDungeon.ProbeEncounterEnum);
+
+        var pointed = cheats.ApplyBoss(map, seed);
+        if (pointed > 0)
+            _logger.LogInformation("EnterMirrorDungeon: {Nodes} boss node(s) set to the host's chosen boss", pointed);
 
         var save = new MirrorDungeonSaveInfoFormat
         {

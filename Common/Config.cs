@@ -159,6 +159,10 @@ public sealed class LoggingConfig
 {
     public string MinimumLevel { get; set; } = "Information";
     public bool LogBodies { get; set; } = false;
+
+    /// <summary>Every /api/ packet gets a one-line trace; these (substrings of the packet name) also
+    /// get both bodies, cut short. The dungeons by default: a hang there is a reply of the wrong shape.</summary>
+    public List<string> TraceBodiesOf { get; set; } = ["StoryDungeon", "RailwayDungeon", "Chapter10RPG", "BossRaid"];
 }
 
 public sealed class MirrorDungeonConfig
