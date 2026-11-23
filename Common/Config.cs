@@ -162,7 +162,7 @@ public sealed class LoggingConfig
 
     /// <summary>Every /api/ packet gets a one-line trace; these (substrings of the packet name) also
     /// get both bodies, cut short. The dungeons by default: a hang there is a reply of the wrong shape.</summary>
-    public List<string> TraceBodiesOf { get; set; } = ["StoryDungeon", "RailwayDungeon", "Chapter10RPG", "BossRaid"];
+    public List<string> TraceBodiesOf { get; set; } = ["StoryDungeon", "RailwayDungeon", "Chapter10RPG", "BossRaid", "MirrorDungeon"];
 }
 
 public sealed class MirrorDungeonConfig

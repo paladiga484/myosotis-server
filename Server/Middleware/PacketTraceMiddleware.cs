@@ -12,7 +12,7 @@ namespace Server.Middleware;
 /// </summary>
 public sealed class PacketTraceMiddleware(RequestDelegate next, ILogger<PacketTraceMiddleware> logger, Common.Config config)
 {
-    private const int MaxBody = 4000;
+    private const int MaxBody = 64000;      // a Mirror Dungeon save is ~12 KB: whole
 
     public async Task InvokeAsync(HttpContext context)
     {
