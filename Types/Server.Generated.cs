@@ -38,6 +38,7 @@ public class DungeonChoiceEventSaveDataFormat
     public List<int> sl { get; set; } = [];
     public int cs { get; set; }
     public int ri { get; set; }
+    public int nei { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class DungeonEgoSkillStockFormat
 {
@@ -680,6 +681,7 @@ public class ReqPacket_UpdateAbnormalityLogData
 {
     public BattlePassParameterFormat battlePassParameters { get; set; } = new();
     public List<AbnormalityUnlockInformationFormat> abnormalityLogs { get; set; } = [];
+    public bool includeClearStageMission { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_UpdateAbnormalityLogData
 {
@@ -1308,6 +1310,7 @@ public class ReqPacket_EnterMirrorDungeon
     public int dungeonid { get; set; }
     public int rentalFormationId { get; set; }
     public int idx { get; set; }
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_EnterMirrorDungeon
 {
@@ -1318,6 +1321,7 @@ public class ReqPacket_ReEnterMirrorDungeon
 {
     public int dungeonid { get; set; }
     public int idx { get; set; }
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_ReEnterMirrorDungeon
 {
@@ -1327,6 +1331,7 @@ public class ReqPacket_UpdateMirrorDungeon
 {
     public List<MirrorDungeonGetCharacterInfoFormat> characterInfos { get; set; } = [];
     public List<MirrorDungeonFormationFormat> formation { get; set; } = [];
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_UpdateMirrorDungeon
 {
@@ -1335,6 +1340,7 @@ public class ResPacket_UpdateMirrorDungeon
 public class ReqPacket_SelectFormationMirrorDungeon
 {
     public List<MirrorDungeonFormationFormat> formation { get; set; } = [];
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_SelectFormationMirrorDungeon
 {
@@ -1396,6 +1402,7 @@ public class ReqPacket_EnterMirrorDungeonMapNode
     public DungeonMapNodeFormat currentnode { get; set; } = new();
     public List<int> abnormalityids { get; set; } = [];
     public List<int> participatedPIds { get; set; } = [];
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_EnterMirrorDungeonMapNode
 {
@@ -1418,6 +1425,7 @@ public class ReqPacket_UpdateMirrorDungeonMapNode
     public DungeonChoiceEventSaveDataFormat choiceEventData { get; set; } = new();
     public List<MirrorDungeonSaveUnitInfoFormat> dungeonUnitList { get; set; } = [];
     public List<DungeonMapEgoGiftFormat> updatedEgoGifts { get; set; } = [];
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_UpdateMirrorDungeonMapNode
 {
@@ -1431,6 +1439,7 @@ public class ReqPacket_EnterMirrorDungeonMapNodeBattleAfterChoice
     public List<int> participatedPids { get; set; } = [];
     public List<int> abnormalityids { get; set; } = [];
     public List<MirrorDungeonSaveUnitInfoFormat> dungeonUnitList { get; set; } = [];
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_EnterMirrorDungeonMapNodeBattleAfterChoice
 {
@@ -1454,6 +1463,7 @@ public class ReqPacket_ExitMirrorDungeonMapNode
     public int clearTurn { get; set; }
     public List<MissionConditionContextFormat> missionConditionContexts { get; set; } = [];
     public MirrorDungeonInputAnalytics inputAnalytics { get; set; } = new();
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_ExitMirrorDungeonMapNode
 {
@@ -1463,6 +1473,7 @@ public class ResPacket_ExitMirrorDungeonMapNode
 public class ReqPacket_UpdateMirrorDungeonUnits
 {
     public List<MirrorDungeonSaveUnitInfoFormat> dungeonunitlist { get; set; } = [];
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_UpdateMirrorDungeonUnits
 {
@@ -1471,6 +1482,7 @@ public class ReqPacket_AcquireRewardEgoGiftsMirrorDungeon
 {
     public List<int> selectIndexList { get; set; } = [];
     public bool isStartBufEgoGift { get; set; }
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_AcquireRewardEgoGiftsMirrorDungeon
 {
@@ -1482,6 +1494,7 @@ public class ResPacket_AcquireRewardEgoGiftsMirrorDungeon
 public class ReqPacket_AcquireRewardEgoGiftsWithEnemyBufMirrorDungeon
 {
     public List<int> selectIndexList { get; set; } = [];
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_AcquireRewardEgoGiftsWithEnemyBufMirrorDungeon
 {
@@ -1513,6 +1526,7 @@ public class ReqPacket_RejectRewardEgoGiftWithEnemyBufsMirrorDungeon
 public class ReqPacket_AcquireMirrorDungeonBattleReward
 {
     public List<int> selectIndexList { get; set; } = [];
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_AcquireMirrorDungeonBattleReward
 {
@@ -1565,6 +1579,7 @@ public class ResPacket_PurchaseHealMirrorDungeon
     public int cost { get; set; }
     public List<MirrorDungeonSaveUnitInfoFormat> dungeonUnitList { get; set; } = [];
     public UserMirrorDungeonShopDataFormat_NEW shopInfo { get; set; } = new();
+    public int usedcost { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ReqPacket_PurchaseFormationMirrorDungeon
 {
@@ -1576,6 +1591,7 @@ public class ResPacket_PurchaseFormationMirrorDungeon
     public List<MirrorDungeonSaveUnitInfoFormat> dungeonUnitList { get; set; } = [];
     public UserMirrorDungeonShopDataFormat_NEW shopInfo { get; set; } = new();
     public MirrorDungeonPrevUnitInfoFormat prevUnitInfo { get; set; } = new();
+    public int usedcost { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ReqPacket_ChangeFormationSkinMirrorDungeon
 {
@@ -1598,6 +1614,7 @@ public class ResPacket_PurchaseUpgradePersonalityMirrorDungeon
     public List<MirrorDungeonSaveUnitInfoFormat> dungeonUnitList { get; set; } = [];
     public UserMirrorDungeonShopDataFormat_NEW shopInfo { get; set; } = new();
     public StarlightInfoFormat starlightInfo { get; set; } = new();
+    public int usedcost { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ReqPacket_PurchaseEgoGiftMirrorDungeon
 {
@@ -1614,6 +1631,7 @@ public class ResPacket_PurchaseEgoGiftMirrorDungeon
     public List<DungeonMapEgoGiftFormat> egogifts { get; set; } = [];
     public UserMirrorDungeonShopDataFormat_NEW shopInfo { get; set; } = new();
     public List<MirrorDungeonSaveUnitInfoFormat> dungeonUnitList { get; set; } = [];
+    public int usedcost { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ReqPacket_SellEgoGiftMirrorDungeon
 {
@@ -1629,11 +1647,13 @@ public class ResPacket_SellEgoGiftMirrorDungeon
 public class ReqPacket_RefreshShopEgoGiftsMirrorDungeon
 {
     public string keyword { get; set; } = "";
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_RefreshShopEgoGiftsMirrorDungeon
 {
     public int cost { get; set; }
     public UserMirrorDungeonShopDataFormat_NEW shopInfo { get; set; } = new();
+    public int usedcost { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ReqPacket_GetStartBuffFInfoMirrorDungeon
 {
@@ -1688,6 +1708,7 @@ public class ReqPacket_AcquireStartEgoGiftsAndCreateThemePoolMirrorDungeon
     public int selectedSetId { get; set; }
     public List<int> selectedEgoGiftIds { get; set; } = [];
     public bool isEnableEgogiftDetectionToggle { get; set; }
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_AcquireStartEgoGiftsAndCreateThemePoolMirrorDungeon
 {
@@ -1695,6 +1716,7 @@ public class ResPacket_AcquireStartEgoGiftsAndCreateThemePoolMirrorDungeon
 }
 public class ReqPacket_RefreshStartEgoGiftsMirrorDungeon
 {
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_RefreshStartEgoGiftsMirrorDungeon
 {
@@ -1706,18 +1728,21 @@ public class ReqPacket_UpgradeEgoGiftMirrorDungeon
     public int egoGiftId { get; set; }
     public int from { get; set; }
     public int to { get; set; }
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_UpgradeEgoGiftMirrorDungeon
 {
     public int cost { get; set; }
     public DungeonMapEgoGiftFormat egoGift { get; set; } = new();
     public List<MirrorDungeonSaveUnitInfoFormat> dungeonUnitList { get; set; } = [];
+    public int usedcost { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ReqPacket_CombineEgoGiftMirrorDungeon
 {
     public List<int> materialEgoGiftIds { get; set; } = [];
     public string keyword { get; set; } = "";
     public bool enableStarlight { get; set; }
+    public uint isOrigin { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ResPacket_CombineEgoGiftMirrorDungeon
 {
@@ -2646,6 +2671,7 @@ public class ContinueUsageLogFormat
     public int ver { get; set; }
     public string clientVer { get; set; } = "";
     public List<ContinueHistoryFormat> continueHistories { get; set; } = [];
+    public string uuid { get; set; } = "";   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ContinueHistoryFormat
 {
@@ -2732,6 +2758,7 @@ public class MissionConditionContextFormat
     public int target2 { get; set; }
     public int target3 { get; set; }
     public int value { get; set; }
+    public int id { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class UserBannerDataFormat
 {
@@ -2781,6 +2808,7 @@ public class DungeonMapEgoGiftFormat
     public int un { get; set; }
     public int ul { get; set; }
     public int sn { get; set; }
+    public int oid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class DungeonSaveUnitInfoFormat
 {
@@ -2823,12 +2851,29 @@ public class StoryDungeonCurrentInfoFormat
     public List<DungeonMapEgoGiftFormat> scpegl { get; set; } = [];
     public List<int> opn { get; set; } = [];
     public bool cu { get; set; }
+    public DungeonMapNodeFormat? cn { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonMapEgoGiftFormat> egs { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public List<int> pnids { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int nr { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonChoiceEventSaveDataFormat> pce { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonEgoSkillStockFormat> ess { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int dn { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<ChoiceEventLogFormat> cels { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
 }
 public class StoryDungeonSaveUnitInfoFormat
 {
     public int sp { get; set; }
     public int gi { get; set; }
     public int order { get; set; }
+    public int pid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int ch { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int cm { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int mhos { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int g { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int l { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonEgoFormat> es { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int isp { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int sid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class UserPublicProfileFormat
 {
@@ -2857,6 +2902,17 @@ public class UserPublicBannerFormat
 public class UserPublicProfileWithSupportersFormat : UserPublicProfileFormat
 {
     public List<SupportPersonalitySlotFormat> support_personalities { get; set; } = [];
+    public string public_uid { get; set; } = "";   // in the game (11-23 dump), missing here: it inherits it
+    public int illust_id { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int illust_gacksung_level { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int leftborder_id { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int rightborder_id { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int egobackground_id { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int sentence_id { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int word_id { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<UserPublicBannerFormat> banners { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int level { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public string date { get; set; } = "";   // in the game (11-23 dump), missing here: it inherits it
 }
 public class BattlePassParameterFormat
 {
@@ -2980,6 +3036,14 @@ public class MirrorDungeonCurrentInfoFormat
     public List<MirrorDungeonConstraintInfoFormat> scinfos { get; set; } = [];
     public EgogiftAbilityInfoFormat egabilityinfo { get; set; } = new();
     public int isegr { get; set; }
+    public DungeonMapNodeFormat? cn { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonMapEgoGiftFormat> egs { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public List<int> pnids { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int nr { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonChoiceEventSaveDataFormat> pce { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonEgoSkillStockFormat> ess { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int dn { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<ChoiceEventLogFormat> cels { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
 }
 public class EgogiftAbilityInfoFormat
 {
@@ -3010,6 +3074,16 @@ public class MirrorDungeonSaveUnitInfoFormat
 {
     public List<int> upidx { get; set; } = [];
     public int mlos { get; set; }
+    public int pid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int ch { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int cm { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int mhos { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int g { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int l { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonEgoFormat> es { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int isp { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int sid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int pord { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class MirrorDungeonPrevUnitInfoFormat
 {
@@ -3028,6 +3102,7 @@ public class RandomDungeonMapThemeFormat
     public int tfid { get; set; }
     public List<int> egs { get; set; } = [];
     public List<int> upegs { get; set; } = [];
+    public int ch { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class RandomDungeonMapNodeFormatForMapFormat
 {
@@ -3061,6 +3136,7 @@ public class RandomDungeonEncounterRewardEventInfoFormat
     public List<int> pool { get; set; } = [];
     public List<int> pool_v2 { get; set; } = [];
     public List<int> pool_v3 { get; set; } = [];
+    public List<int> pids { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
 }
 public class MirrorDungeonFormationFormat
 {
@@ -3150,6 +3226,12 @@ public class MirrorDungeonMissionsFormat
     public int sfs { get; set; }
     public int sfb { get; set; }
     public int ds { get; set; }
+    public List<int> flags { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int svbc { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int svmbc { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int ssc { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int rbs { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int rbms { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class MirrorDungeonConstraintInfoFormat
 {
@@ -3542,10 +3624,18 @@ public class SupportPersonalityFormat
     public int gl { get; set; }
     public int gi { get; set; }
     public int sid { get; set; }
+    public List<SupportPersonalityFormat> cp { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
 }
 public class SupportPersonalitySlotFormat : SupportPersonalityFormat
 {
     public int idx { get; set; }
+    public int pid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int l { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<ProfileEgoContainIndexFormat> egos { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int gl { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int gi { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int sid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<SupportPersonalityFormat> cp { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
 }
 public class ProfileEgoFormat
 {
@@ -3555,6 +3645,8 @@ public class ProfileEgoFormat
 public class ProfileEgoContainIndexFormat : ProfileEgoFormat
 {
     public int idx { get; set; }
+    public int id { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int g { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class UserProfileBorderFormat
 {
@@ -3674,6 +3766,15 @@ public class StoryMirrorDungeonSaveUnitInfoFormat
     public int sp { get; set; }
     public List<int> upidx { get; set; } = [];
     public int mlos { get; set; }
+    public int pid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int ch { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int cm { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int mhos { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int g { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int l { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public List<DungeonEgoFormat> es { get; set; } = [];   // in the game (11-23 dump), missing here: it inherits it
+    public int isp { get; set; }   // in the game (11-23 dump), missing here: it inherits it
+    public int sid { get; set; }   // in the game (11-23 dump), missing here: it inherits it
 }
 public class UserTheaterInfoFormat
 {

@@ -49,6 +49,7 @@ public partial class ApiController
             {
                 dul = p.personalities,
                 scpn = StoryNode(floor, sector, node),
+                cn = StoryNode(floor, sector, node),      // where the party stands, as the game's map reads it
                 opn = [],
                 scpegl = [],
                 cu = false,

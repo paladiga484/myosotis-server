@@ -19,6 +19,7 @@ public partial class ApiController
             return StatusCode(StatusCodes.Status400BadRequest);
         var p = req.parameters;
         save.currentinfo.scpn = StoryNode(p.floornumber, p.sectornumber, p.nodeid);
+        save.currentinfo.cn = StoryNode(p.floornumber, p.sectornumber, p.nodeid);
         if (!await saves.StoreSaveAsync(uid, save))
             return StatusCode(StatusCodes.Status500InternalServerError);
         return StoryOk(new ResPacket_EnterStoryDungeonMapNode { node = save.currentinfo.scpn }, req.packetId);
@@ -84,6 +85,8 @@ public partial class ApiController
             var node = p.openedNode != 0 ? p.openedNode : cur.scpn.nid;
             if (!cur.opn.Contains(node))
                 cur.opn.Add(node);
+            if (!cur.pnids.Contains(node))
+                cur.pnids.Add(node);       // passed, as the game's map reads it
             if (!await saves.AddRecordAsync(uid, save.dungeonid, node))
                 return StatusCode(StatusCodes.Status500InternalServerError);
             if (data.Map(save.dungeonid)?.Final() == node)
@@ -125,11 +128,15 @@ public partial class ApiController
             return StatusCode(StatusCodes.Status400BadRequest);
         var point = save.currentinfo.opn.LastOrDefault(n => map.Encounter(n) == "save");
         if (point != 0 && map.Where(point) is var (floor, sector))
+        {
             save.currentinfo.scpn = StoryNode(floor, sector, point);
+            save.currentinfo.cn = StoryNode(floor, sector, point);
+        }
         else
         {
             var start = map.Start();
             save.currentinfo.scpn = StoryNode(start.Floor, start.Sector, start.Node);
+            save.currentinfo.cn = StoryNode(start.Floor, start.Sector, start.Node);
         }
         if (!await saves.StoreSaveAsync(uid, save))
             return StatusCode(StatusCodes.Status500InternalServerError);

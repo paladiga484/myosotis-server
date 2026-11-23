@@ -18,6 +18,7 @@ public partial class ApiController
 
         var node = req.parameters.currentnode;
         save.currentInfo.eid = node.nid;
+        MirrorDungeonState.StandOn(save, node, DUNGEON_NODERESULT.RUNNING);
 
         if (!await _mirrorSaves.StoreSaveAsync(uid, save))
             return StatusCode(StatusCodes.Status500InternalServerError);
@@ -34,7 +35,7 @@ public partial class ApiController
             {
                 currentNode = node,
                 dungeonMap = save.dungeonMap,
-                passingNodeIds = [],
+                passingNodeIds = save.currentInfo.pnids,
                 shopInfo = save.currentInfo.shop,
                 egogifts = [],
                 prevdul = save.currentInfo.prevdul,
@@ -69,8 +70,9 @@ public partial class ApiController
         if (req.parameters.dungeonunitlist.Count > 0)
             info.dul = req.parameters.dungeonunitlist;
 
-        // No longer standing in a node.
+        // No longer inside it; still standing on it, with its result.
         info.eid = -1;
+        MirrorDungeonState.Leave(save, node, result);
 
         if (result == DUNGEON_NODERESULT.WIN)
         {
@@ -81,6 +83,7 @@ public partial class ApiController
             {
                 var floor = MirrorDungeonState.FloorOf(save, node.nid);
                 MirrorDungeonState.MarkFloorCleared(save, floor);
+                MirrorDungeonState.StartFloor(save, floor + 1);              // on to the next floor's entry
                 _logger.LogInformation("MD floor {Floor} cleared by uid {Uid}", floor, uid);
             }
         }

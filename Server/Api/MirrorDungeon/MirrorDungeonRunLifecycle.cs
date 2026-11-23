@@ -25,6 +25,14 @@ public partial class ApiController
             return StatusCode(StatusCodes.Status400BadRequest);
         }
 
+        // A run saved before the current node was kept (11-23) has none: the map can't open without
+        // one, so the player goes back to the entry of the floor they are on.
+        if (save.currentInfo.cn is null)
+        {
+            MirrorDungeonState.StartFloor(save, save.currentInfo.cfs.Count);
+            await _mirrorSaves.StoreSaveAsync(uid, save);
+        }
+
         _logger.LogInformation(
             "MD resumed by uid {Uid}: dungeon {DungeonId} type {TypeIndex}, {Nodes} nodes, {Cleared} floors cleared",
             uid, save.dungeonId, save.idx, save.dungeonMap.ns.Count, save.currentInfo.cfs.Count);

@@ -74,6 +74,8 @@ public partial class ApiController
             },
         };
 
+        Server.MirrorDungeon.MirrorDungeonState.StartFloor(save, 0);    // the map opens with the player on floor 1's entry
+
         if (!await _mirrorSaves.StoreSaveAsync(uid, save))
             return StatusCode(StatusCodes.Status500InternalServerError);
 

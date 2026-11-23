@@ -20,7 +20,12 @@ public sealed class StoryDungeonRepository(
             return null;
         try
         {
-            return JsonSerializer.Deserialize<StoryDungeonSaveInfoFormat>(row.SaveJson, JsonOptions);
+            var save = JsonSerializer.Deserialize<StoryDungeonSaveInfoFormat>(row.SaveJson, JsonOptions);
+            // runs saved before 11-23 kept only the save point: the game's map reads where the party
+            // stands from cn, so it is the save point until the party moves
+            if (save?.currentinfo is { cn: null, scpn: not null } cur)
+                cur.cn = new DungeonMapNodeFormat { f = cur.scpn.f, s = cur.scpn.s, nid = cur.scpn.nid };
+            return save;
         }
         catch (JsonException ex)
         {
