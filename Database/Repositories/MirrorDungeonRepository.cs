@@ -1,3 +1,4 @@
+using Common;
 using System.Text.Json;
 using Database.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,10 @@ public sealed class MirrorDungeonRepository(
 
         try
         {
-            return JsonSerializer.Deserialize<MirrorDungeonSaveInfoFormat>(row.SaveJson, JsonOptions);
+            var save = JsonSerializer.Deserialize<MirrorDungeonSaveInfoFormat>(row.SaveJson, JsonOptions);
+            if (save is not null)
+                save.startdate = TimeUtil.AsIso(save.startdate);   // older runs saved another form
+            return save;
         }
         catch (JsonException ex)
         {

@@ -1,3 +1,4 @@
+using Common;
 using Microsoft.AspNetCore.Mvc;
 using Types.Server;
 
@@ -59,7 +60,7 @@ public partial class ApiController
             isEndDungeon = 0,
             isReset = 0,
             version = 1,
-            startdate = DateTimeOffset.FromUnixTimeSeconds(startedAt).ToString("yyyy-MM-dd HH:mm:ss"),
+            startdate = TimeUtil.ToIso(startedAt),   // the game reads no other form
             dungeonMap = map,
             currentInfo = new MirrorDungeonCurrentInfoFormat
             {
