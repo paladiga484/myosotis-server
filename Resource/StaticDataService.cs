@@ -145,6 +145,9 @@ public sealed class StaticDataService
         await LoadGrowthRulesAsync();
         Chances = await LoadChancesAsync();
         BattlePass = await LoadBattlePassAsync();
+        // Purgatorio (limbus-skins' "purgatorio" rule): a part of the map of our own, its chapter
+        // unlocked by a code of its own like the game's chapters are
+        _unlockCodeIds = _unlockCodeIds.Union(OwnSubchapters.Select(o => o.Subchapter)).ToList();
         UnlockCodes = _unlockCodeIds.Select(id => new UnlockCodeFormat { unlockcode = id }).ToList();
         MainChapterStates = BuildMainChapterStates(_unlockCodeIds);
         Memberships = BuildMemberships(_iapProducts);
@@ -382,10 +385,13 @@ public sealed class StaticDataService
         return null;
     }
 
+    /// <summary>Chapters of our own (Purgatorio: part 2, its Cantos 201-207, their stages 20101, 20201...).</summary>
+    public static readonly (int Part, int Subchapter)[] OwnSubchapters = [(2, 201), (2, 202), (2, 203), (2, 204), (2, 205), (2, 206), (2, 207)];
+
     private static IReadOnlyList<MainChapterStateFormat> BuildMainChapterStates(IReadOnlyList<int> unlockCodeIds)
     {
         var mainChapters = new List<MainChapterStateFormat>();
-        foreach (var chapter in new[] { 1, 91 })
+        foreach (var chapter in new[] { 1, 91 }.Concat(OwnSubchapters.Select(o => o.Part)).Distinct())
         {
             var subChapters = new List<SubChapterStateFormat>();
             foreach (var code in unlockCodeIds.Where(code => code / 100 == chapter).OrderBy(code => code))
