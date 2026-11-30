@@ -4,16 +4,17 @@ Play Limbus Company on your own computer, with your own save. Based on FurinaLC.
 project, see [OpenLethe](https://github.com/LEAGUE-OF-NINE/OpenLethe/)
 ([Discord](https://discord.com/invite/XjsaUNwU)).
 
+**[Discord](https://discord.gg/bZYeBAWdxH)**
+
 ## Install
 
 1. Install Limbus through Steam and start it once.
-2. Download the package for your system from
-   [Releases](https://github.com/paladiga484/myosotis-server/releases/latest):
-   - **Windows:** run the `Setup.exe`, then open **Limbus Private Server** and press **Play**.
-   - **Linux:** run `bash LimbusPrivateServer-Linux-<version>.run`, then type `limbus`.
+2. **Windows:** download and double-click
+   [get-limbus.cmd](https://github.com/paladiga484/myosotis-server/releases/latest/download/get-limbus.cmd).
+   **Linux:** `sh -c "$(curl -fsSL https://github.com/paladiga484/myosotis-server/releases/latest/download/get-limbus.sh)"`
+3. Press **Play** (Windows) or type `limbus` (Linux). Run step 2 again to update.
 
-Each package works with one Limbus version. Your Steam game files are never changed.
-[INSTALL.md](INSTALL.md) has copy-paste commands.
+Your Steam game files are never changed.
 
 Skins and new characters come built in ([limbus-skins](https://github.com/paladiga484/limbus-skins)).
 
