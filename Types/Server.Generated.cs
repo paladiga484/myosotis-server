@@ -2411,8 +2411,11 @@ public interface IResponsePacket
 }
 public class HttpRequestFormat<T> where T : new()
 {
-    public ServerUserAuth userAuth { get; set; } = new();
-    public T parameters { get; set; } = new();
+    // an explicit null in the request reads as an empty one: no handler has to expect it
+    private ServerUserAuth _auth = new();
+    private T _parameters = new();
+    public ServerUserAuth userAuth { get => _auth; set => _auth = value ?? new(); }
+    public T parameters { get => _parameters; set => _parameters = value ?? new(); }
     public long packetId { get; set; }
 }
 public class ServerUserAuth
