@@ -1,7 +1,9 @@
 /* Limbus Private Server - the Windows installer (LimbusPrivateServer-Setup.exe).
  *
- * Run by hand it is the Project Sun splash (below). --options: one window: where to install (your own user folder, no administrator), whether to turn every
- * skin on and to put a shortcut on the desktop, Install. The package - the server, the client
+ * Run by hand it is one window: Project Sun's emblem turning on the left (a ring round it fills as
+ * the install goes), and on the right a page on what this is and does, where to install (your own
+ * user folder, no administrator), whether to turn every skin on and to put a shortcut on the
+ * desktop, Install. The package - the server, the client
  * patch, the app and the skins (limbus-skins on its own bundled Python) - rides at the end of this
  * very file as a zip, with its SHA-256: it is checked before anything is written. A folder that
  * already holds the app is updated in place; the player's save, keys and friend settings stay.
@@ -10,8 +12,7 @@
  *
  * The end of this file:  [stub][zip][u64 zip offset][u64 zip size][32-byte SHA-256 of the zip]["LPSSETU1"]
  *
- *   (no arguments)       the Project Sun splash: installs with the usual choices, then opens the app
- *   --options            the window with choices (the folder, the skins, the desktop shortcut)
+ *   (no arguments)       the window (--options, from older builds, is the same)
  *   --uninstall          (Uninstall.exe) ask, then remove the app; the save stays unless you say
  *   --silent <folder>    install there without a window, every skin on (the package tests)
  *   --update <folder> [--parent <pid>]   the app's own updater: once that process has exited,
@@ -632,6 +633,120 @@ static int uninstall_from_copy(int quiet)
     return 0;
 }
 
+/* ---------------------------------------------------------------- the sun panel */
+
+/* The left of the window: Project Sun's emblem on a dark panel, its rays always turning, its glow
+ * breathing, a ring round it that fills as the install goes, the words under it. Drawn into a DIB
+ * about 30 times a second and copied onto the window. */
+
+static uint32_t *sun_px;                                  /* the panel's BGRA pixels */
+static HDC sun_dc;
+static HBITMAP sun_bmp;
+static int sun_w, sun_h, sun_pct;
+static DWORD sun_t0;
+static HFONT sun_big, sun_small;
+static wchar_t sun_status[96] = L"";
+static const uint8_t BG_R = 14, BG_G = 12, BG_B = 11;     /* the panel: nearly black, warm */
+
+static float ease_out(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return 1 - (1 - x) * (1 - x) * (1 - x); }
+
+static void sun_frame(void)
+{
+    if (!sun_px)
+        return;
+    float t = (GetTickCount() - sun_t0) / 1000.f;
+    float in = ease_out(t / 1.4f);                        /* the bloom, once */
+    float c = sun_w / 2.f, cy = sun_h * 0.40f, R = sun_w * 0.17f * (0.82f + 0.18f * in);
+    float spin = t * 0.6f, breath = 0.75f + 0.25f * sinf(t * 1.6f);
+    const float cr = 247, cg = 228, cb = 190;               /* the emblem's cream */
+    float ring = R * 2.18f, full = sun_pct / 100.f * 2 * 3.14159265f;
+    for (int y = 0; y < sun_h; y++)
+        for (int x = 0; x < sun_w; x++) {
+            float dx = x + 0.5f - c, dy = y + 0.5f - cy, d = sqrtf(dx * dx + dy * dy);
+            float a = 0;
+            if (d < ring + 4) {
+                float g = expf(-(d - R) * (d - R) / (2 * (R * 0.9f) * (R * 0.9f))) * 0.45f * breath;
+                if (d < R) g = 0.45f * breath;
+                a = g;
+                if (d > R * 1.22f && d < R * 1.95f) {     /* the rays: eight tapered blades, turning */
+                    float ang = atan2f(dy, dx) - spin, k = 3.14159265f / 4;
+                    float off = fmodf(ang, k);
+                    if (off < 0) off += k;
+                    if (off > k / 2) off = k - off;
+                    float along = (d - R * 1.22f) / (R * 0.73f);
+                    float half = R * 0.13f * (1 - 0.7f * along);
+                    float edge = (half - off * d) / 1.5f;
+                    if (edge > 0) a = fmaxf(a, fminf(1, edge));
+                }
+                float de = (R - d) / 1.2f;                  /* the disc, a keyhole cut in it */
+                if (de > 0) {
+                    float hx = dx - R * 0.22f, hy = dy + R * 0.02f;
+                    int hole = (hx * hx + hy * hy < (R * 0.16f) * (R * 0.16f))
+                               || (hy > 0 && hy < R * 0.42f && fabsf(hx) < R * (0.07f + 0.12f * hy / (R * 0.42f)));
+                    if (!hole) a = fmaxf(a, fminf(1, de));
+                }
+                if (fabsf(d - ring) < 1.6f) {               /* the progress ring, from the top, clockwise */
+                    float ang = atan2f(dx, -dy);
+                    if (ang < 0) ang += 2 * 3.14159265f;
+                    a = fmaxf(a, (sun_pct > 0 && ang <= full) ? 0.95f : 0.14f);
+                }
+            }
+            a *= in;
+            sun_px[y * sun_w + x] = ((uint32_t)(BG_R + (cr - BG_R) * a) << 16) | ((uint32_t)(BG_G + (cg - BG_G) * a) << 8)
+                                    | (uint32_t)(BG_B + (cb - BG_B) * a);
+        }
+    GdiFlush();
+    SetBkMode(sun_dc, TRANSPARENT);
+    int text_a = (int)(255 * ease_out((t - 0.7f) / 0.9f));
+    RECT r1 = {0, (int)(cy + ring + sun_h * 0.06f), sun_w, (int)(cy + ring + sun_h * 0.06f) + sun_h / 10};
+    RECT r2 = {sun_w / 14, r1.bottom, sun_w - sun_w / 14, r1.bottom + sun_h / 7};
+    SetTextColor(sun_dc, RGB(BG_R + (247 - BG_R) * text_a / 255, BG_G + (228 - BG_G) * text_a / 255, BG_B + (190 - BG_B) * text_a / 255));
+    SelectObject(sun_dc, sun_big);
+    DrawTextW(sun_dc, L"PROJECT SUN", -1, &r1, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    SetTextColor(sun_dc, RGB(BG_R + (200 - BG_R) * text_a / 255, BG_G + (186 - BG_G) * text_a / 255, BG_B + (156 - BG_B) * text_a / 255));
+    SelectObject(sun_dc, sun_small);
+    DrawTextW(sun_dc, sun_status, -1, &r2, DT_CENTER | DT_WORDBREAK);
+}
+
+static int sun_init(int w, int h)
+{
+    BITMAPINFO bi = {0};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    sun_dc = CreateCompatibleDC(NULL);
+    sun_bmp = CreateDIBSection(sun_dc, &bi, DIB_RGB_COLORS, (void **)&sun_px, NULL, 0);
+    if (!sun_bmp) {
+        DeleteDC(sun_dc);
+        sun_dc = NULL;
+        sun_px = NULL;
+        return 0;
+    }
+    SelectObject(sun_dc, sun_bmp);
+    sun_w = w;
+    sun_h = h;
+    sun_big = CreateFontW(-h / 16, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    sun_small = CreateFontW(-h / 34, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    sun_t0 = GetTickCount();
+    return 1;
+}
+
+static void sun_free(void)
+{
+    if (sun_bmp) DeleteObject(sun_bmp);
+    if (sun_dc) DeleteDC(sun_dc);
+    if (sun_big) DeleteObject(sun_big);
+    if (sun_small) DeleteObject(sun_small);
+}
+
+static void sun_say(const wchar_t *what)
+{
+    wcsncpy(sun_status, what, 95);
+    sun_status[95] = 0;
+}
+
 /* ---------------------------------------------------------------- the window */
 
 static HWND control(const wchar_t *cls, const wchar_t *text, DWORD style, int x, int y, int w, int h, int id)
@@ -718,6 +833,44 @@ static int read_target(void)
     return target[1] == L':' && target[2] == L'\\';
 }
 
+static int dpi = 96;
+static int S(int v) { return MulDiv(v, dpi, 96); }
+enum { WIN_W = 880, WIN_H = 540, PANEL_W = 320, ID_ABOUT = 200 };
+
+static const wchar_t *ABOUT =
+    L"WHAT THIS IS\r\n"
+    L"Your own Limbus Company server, on this computer: your own save, every identity, gacha, teams, "
+    L"cosmetics and Mirror Dungeon. With it come the client patch, which points the game at your server "
+    L"instead of the official one, and limbus-skins, the skins and boss fights.\r\n\r\n"
+    L"WHAT GETS INSTALLED\r\n"
+    L"The app, the server, the patch and the skins, into the folder below, for your Windows user only: "
+    L"no administrator. Then a Start-menu entry, a desktop shortcut if you want one, and an entry in "
+    L"\"Installed apps\" to remove it again.\r\n\r\n"
+    L"WHAT IT NEVER TOUCHES\r\n"
+    L"Your Steam copy of Limbus is never changed. Skins go into the game's download cache only while you "
+    L"play, and the stock files are put back when you stop. Nothing is uploaded; the app only asks GitHub "
+    L"for updates, and that can be turned off on its Update page.\r\n\r\n"
+    L"BEFORE YOU INSTALL\r\n"
+    L"Install Limbus through Steam and start it once, to the title screen, so its files are there.\r\n\r\n"
+    L"AFTER\r\n"
+    L"Open \"Limbus Private Server\" and press Play; the first time takes a while. The Manager in the app "
+    L"has the skins, buffs, accounts, items and IDs, logs and updates. After Limbus updates, press U in "
+    L"the menu. Your save always stays.\r\n\r\n"
+    L"PLAYING WITH FRIENDS\r\n"
+    L"Install Tailscale on both computers; never open a router port. The host turns on \"Host for "
+    L"friends\" and gives out the address.\r\n\r\n"
+    L"GOOD TO KNOW\r\n"
+    L"\"Windows protected your PC\" shows because this isn't signed: More info, then Run anyway. An "
+    L"antivirus may flag the patch, because it loads into the running game the way trainers do. Use it "
+    L"only here: the official servers can ban a changed game. A fan project, not affiliated with "
+    L"Project Moon. Source: github.com/paladiga484/myosotis-server";
+
+static void status(const wchar_t *what)
+{
+    SetWindowTextW(status_label, what);
+    sun_say(what);
+}
+
 static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -744,6 +897,7 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
             want_skins = IsDlgButtonChecked(w, ID_SKINS) == BST_CHECKED;
             want_desktop = IsDlgButtonChecked(w, ID_DESKTOP) == BST_CHECKED;
             set_busy(1);
+            status(updating ? L"Updating..." : L"Installing...");
             HANDLE t = CreateThread(NULL, 0, install_thread, NULL, 0, NULL);
             if (t)
                 CloseHandle(t);
@@ -751,15 +905,38 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
                 set_busy(0);
             return 0;
         case ID_CLOSE:
-            DestroyWindow(w);
+            SendMessageW(w, WM_CLOSE, 0, 0);
             return 0;
         }
         break;
+    case WM_TIMER:
+        sun_frame();
+        {
+            RECT pr = {0, 0, sun_w, sun_h};
+            InvalidateRect(w, &pr, FALSE);
+        }
+        return 0;
+    case WM_ERASEBKGND: {                                   /* the right side only: the panel paints itself */
+        RECT r;
+        GetClientRect(w, &r);
+        r.left = sun_w;
+        FillRect((HDC)wp, &r, GetSysColorBrush(COLOR_BTNFACE));
+        return 1;
+    }
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(w, &ps);
+        if (sun_dc)
+            BitBlt(dc, 0, 0, sun_w, sun_h, sun_dc, 0, 0, SRCCOPY);
+        EndPaint(w, &ps);
+        return 0;
+    }
     case WM_PROGRESS: {
+        sun_pct = (int)wp;
         SendMessageW(bar, PBM_SETPOS, wp, 0);
         wchar_t *what = (wchar_t *)lp;
         if (what) {
-            SetWindowTextW(status_label, what);
+            status(what);
             free(what);
         }
         return 0;
@@ -768,21 +945,27 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         set_busy(0);
         if (wp) {
             finished = 1;
+            sun_pct = 100;
             SetWindowTextW(install_btn, L"&Open the app");
             SetWindowTextW(close_btn, L"&Close");
             EnableWindow(browse_btn, FALSE);
             EnableWindow(dir_edit, FALSE);
             EnableWindow(skins_box, FALSE);
             EnableWindow(desktop_box, FALSE);
-            SetWindowTextW(status_label, updating ? L"Updated." : L"Installed.");
+            status(updating ? L"Updated." : L"Installed.");
             MessageBoxW(w, done_text, TITLE, MB_OK | MB_ICONINFORMATION);
         } else {
+            sun_pct = 0;
             SendMessageW(bar, PBM_SETPOS, 0, 0);
-            SetWindowTextW(status_label, L"Not installed - see the message.");
+            status(L"Not installed - see the message.");
             MessageBoxW(w, done_text, TITLE, MB_OK | MB_ICONWARNING);
         }
         return 0;
     case WM_CTLCOLORSTATIC:
+        if ((HWND)lp == GetDlgItem(w, ID_ABOUT)) {          /* the read-only page: white, like paper */
+            SetBkColor((HDC)wp, GetSysColor(COLOR_WINDOW));
+            return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+        }
         SetBkMode((HDC)wp, TRANSPARENT);
         return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
     case WM_CLOSE:
@@ -791,6 +974,7 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         DestroyWindow(w);
         return 0;
     case WM_DESTROY:
+        KillTimer(w, 1);
         PostQuitMessage(0);
         return 0;
     }
@@ -801,6 +985,12 @@ static int window(HINSTANCE inst)
 {
     INITCOMMONCONTROLSEX icc = {sizeof icc, ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
+    HDC screen = GetDC(NULL);
+    if (screen) {
+        dpi = GetDeviceCaps(screen, LOGPIXELSX);
+        ReleaseDC(NULL, screen);
+    }
+    if (dpi < 96) dpi = 96;
     NONCLIENTMETRICSW ncm;
     ncm.cbSize = sizeof ncm;
     LOGFONTW big;
@@ -819,269 +1009,59 @@ static int window(HINSTANCE inst)
     wc.hInstance = inst;
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.hbrBackground = NULL;                                /* WM_ERASEBKGND paints the right side */
     wc.lpszClassName = L"LimbusPrivateServerSetup";
     RegisterClassW(&wc);
-    RECT r = {0, 0, 520, 300};
-    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    RECT r = {0, 0, S(WIN_W), S(WIN_H)};
+    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     AdjustWindowRect(&r, style, FALSE);
-    win = CreateWindowExW(0, wc.lpszClassName, TITLE, style, CW_USEDEFAULT, CW_USEDEFAULT,
-                          r.right - r.left, r.bottom - r.top, NULL, NULL, inst, NULL);
+    int ww = r.right - r.left, wh = r.bottom - r.top;
+    int sx = GetSystemMetrics(SM_CXSCREEN), sy = GetSystemMetrics(SM_CYSCREEN);
+    win = CreateWindowExW(0, wc.lpszClassName, TITLE, style, (sx - ww) / 2, (sy - wh) / 2, ww, wh, NULL, NULL, inst, NULL);
     if (!win)
         return 1;
+    sun_init(S(PANEL_W), S(WIN_H));
     wchar_t head[128], dir[MAX_PATH];
     default_dir(dir);
+    sun_say(updating ? L"Ready to update." : L"Ready to install.");
+    sun_frame();
+    int x = S(PANEL_W) + S(20), cw = S(WIN_W) - x - S(20);
     _snwprintf(head, 128, updating ? L"Update Limbus Private Server to %ls" : L"Limbus Private Server %ls", RELEASE);
-    HWND t = control(L"STATIC", head, SS_LEFT, 16, 12, 488, 30, 0);
+    HWND t = control(L"STATIC", head, SS_LEFT, x, S(14), cw, S(32), 0);
     SendMessageW(t, WM_SETFONT, (WPARAM)title_font, TRUE);
-    control(L"STATIC", L"Your own Limbus Company server, its client patch and the skins (limbus-skins), installed "
-            L"for your Windows user - no administrator needed. Your Steam copy of Limbus is never changed.",
-            SS_LEFT, 16, 46, 488, 36, 0);
+    HWND about = control(L"EDIT", ABOUT, ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_TABSTOP, x, S(52), cw, S(266), ID_ABOUT);
+    SendMessageW(about, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(S(6), S(6)));
     control(L"STATIC", updating ? L"Installed in (your save, keys and friend settings stay):" : L"Install to:",
-            SS_LEFT, 16, 96, 488, 18, 0);
-    dir_edit = control(L"EDIT", dir, WS_TABSTOP | ES_AUTOHSCROLL, 16, 116, 392, 24, ID_DIR);
-    browse_btn = control(L"BUTTON", L"&Browse...", WS_TABSTOP | BS_PUSHBUTTON, 416, 115, 88, 26, ID_BROWSE);
+            SS_LEFT, x, S(330), cw, S(18), 0);
+    dir_edit = control(L"EDIT", dir, WS_TABSTOP | ES_AUTOHSCROLL, x, S(350), cw - S(96), S(24), ID_DIR);
+    browse_btn = control(L"BUTTON", L"&Browse...", WS_TABSTOP | BS_PUSHBUTTON, x + cw - S(88), S(349), S(88), S(26), ID_BROWSE);
     skins_box = control(L"BUTTON", L"Turn every &skin on (pick them later in the app's Skins window)",
-                        WS_TABSTOP | BS_AUTOCHECKBOX, 16, 150, 488, 22, ID_SKINS);
-    desktop_box = control(L"BUTTON", L"A shortcut on the &desktop", WS_TABSTOP | BS_AUTOCHECKBOX, 16, 174, 488, 22, ID_DESKTOP);
+                        WS_TABSTOP | BS_AUTOCHECKBOX, x, S(384), cw, S(22), ID_SKINS);
+    desktop_box = control(L"BUTTON", L"A shortcut on the &desktop", WS_TABSTOP | BS_AUTOCHECKBOX, x, S(408), cw, S(22), ID_DESKTOP);
     CheckDlgButton(win, ID_SKINS, BST_CHECKED);
     CheckDlgButton(win, ID_DESKTOP, BST_CHECKED);
-    bar = CreateWindowExW(0, PROGRESS_CLASSW, NULL, WS_CHILD | WS_VISIBLE, 16, 208, 488, 18, win, (HMENU)ID_BAR, inst, NULL);
+    bar = CreateWindowExW(0, PROGRESS_CLASSW, NULL, WS_CHILD | WS_VISIBLE, x, S(442), cw, S(18), win, (HMENU)ID_BAR, inst, NULL);
     SendMessageW(bar, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
-    status_label = control(L"STATIC", L"Ready. Limbus should have been started once through Steam.", SS_LEFT, 16, 230, 488, 18, ID_STATUS);
-    install_btn = control(L"BUTTON", updating ? L"&Update" : L"&Install", WS_TABSTOP | BS_DEFPUSHBUTTON, 300, 260, 100, 28, ID_INSTALL);
+    status_label = control(L"STATIC", L"Ready. Limbus should have been started once through Steam.", SS_LEFT, x, S(464), cw, S(18), ID_STATUS);
+    install_btn = control(L"BUTTON", updating ? L"&Update" : L"&Install", WS_TABSTOP | BS_DEFPUSHBUTTON,
+                          x + cw - S(212), S(496), S(104), S(30), ID_INSTALL);
     if (updating) {                                       /* the choices made at install time stand */
         ShowWindow(skins_box, SW_HIDE);
         ShowWindow(desktop_box, SW_HIDE);
     }
-    close_btn = control(L"BUTTON", L"Cancel", WS_TABSTOP | BS_PUSHBUTTON, 404, 260, 100, 28, ID_CLOSE);
+    close_btn = control(L"BUTTON", L"Cancel", WS_TABSTOP | BS_PUSHBUTTON, x + cw - S(104), S(496), S(104), S(30), ID_CLOSE);
     ShowWindow(win, SW_SHOWNORMAL);
     SetForegroundWindow(win);
     SetFocus(install_btn);
+    SetTimer(win, 1, 33, NULL);                             /* the sun: about 30 frames a second */
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0)
         if (!IsDialogMessageW(win, &m)) {
             TranslateMessage(&m);
             DispatchMessageW(&m);
         }
+    sun_free();
     return 0;
-}
-
-/* ---------------------------------------------------------------- the splash: Project Sun */
-
-/* Run by hand, Setup is nothing but the Project Sun emblem, animated, on a see-through window:
- * the sun blooms in, its rays turn slowly, its glow breathes, and a ring round it fills as the
- * install goes (to the usual place, every skin on, a desktop shortcut; an earlier install is
- * updated where it is). Then the app opens. --options brings back the window with choices. */
-
-#define SPLASH 440                                       /* the window's side, in pixels */
-static uint32_t *sp_px;                                  /* its premultiplied BGRA pixels */
-static HDC sp_dc;
-static HBITMAP sp_bmp;
-static uint8_t *sp_text;                                 /* "PROJECT SUN" and the status line, as coverage */
-static int sp_pct, sp_done, sp_ok;
-static DWORD sp_t0, sp_t_done;
-static wchar_t sp_status[96] = L"";
-
-static float ease_out(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return 1 - (1 - x) * (1 - x) * (1 - x); }
-
-/* "PROJECT SUN" and the status line drawn by GDI, kept as a coverage mask (0-255 a pixel). */
-static void sp_words(void)
-{
-    BITMAPINFO bi = {0};
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = SPLASH;
-    bi.bmiHeader.biHeight = -SPLASH;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    void *bits = NULL;
-    HDC dc = CreateCompatibleDC(NULL);
-    HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
-    if (!bm) { DeleteDC(dc); return; }
-    HGDIOBJ old = SelectObject(dc, bm);
-    memset(bits, 0, SPLASH * SPLASH * 4);
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(255, 255, 255));
-    HFONT big = CreateFontW(-34, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    HFONT small = CreateFontW(-15, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    RECT r1 = {0, SPLASH - 104, SPLASH, SPLASH - 62}, r2 = {0, SPLASH - 54, SPLASH, SPLASH - 30};
-    SelectObject(dc, big);
-    DrawTextW(dc, L"PROJECT SUN", -1, &r1, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
-    SelectObject(dc, small);
-    DrawTextW(dc, sp_status, -1, &r2, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
-    GdiFlush();
-    if (!sp_text)
-        sp_text = malloc(SPLASH * SPLASH);
-    if (sp_text)
-        for (int i = 0; i < SPLASH * SPLASH; i++)
-            sp_text[i] = ((uint8_t *)bits)[i * 4 + 1];   /* white on black: any channel is the coverage */
-    SelectObject(dc, old);
-    DeleteObject(bm);
-    DeleteObject(big);
-    DeleteObject(small);
-    DeleteDC(dc);
-}
-
-/* One frame: glow, rays, disc with its keyhole, the progress ring, the words. */
-static void sp_frame(HWND w)
-{
-    float t = (GetTickCount() - sp_t0) / 1000.f;
-    float in = ease_out(t / 1.4f);                        /* the bloom */
-    float out = sp_done && sp_ok ? 1 - ease_out((GetTickCount() - sp_t_done) / 900.f) : 1;
-    float fade = in * out;
-    float c = SPLASH / 2.f, cy = SPLASH / 2.f - 40, R = 62 * (0.82f + 0.18f * in);
-    float spin = t * 0.35f, breath = 0.75f + 0.25f * sinf(t * 1.6f);
-    const float cr = 247 / 255.f, cg = 228 / 255.f, cb = 190 / 255.f;  /* the emblem's cream */
-    for (int y = 0; y < SPLASH; y++)
-        for (int x = 0; x < SPLASH; x++) {
-            float dx = x + 0.5f - c, dy = y + 0.5f - cy, d = sqrtf(dx * dx + dy * dy);
-            float a = 0;
-            /* the glow: soft light round the sun */
-            float g = expf(-(d - R) * (d - R) / (2 * (R * 0.9f) * (R * 0.9f))) * 0.45f * breath;
-            if (d < R) g = 0.45f * breath;
-            a = g;
-            /* the rays: eight tapered blades, turning */
-            if (d > R * 1.22f && d < R * 1.95f) {
-                float ang = atan2f(dy, dx) - spin, k = 3.14159265f / 4;
-                float off = fmodf(ang, k);
-                if (off < 0) off += k;
-                if (off > k / 2) off = k - off;
-                float along = (d - R * 1.22f) / (R * 0.73f);
-                float half = R * 0.13f * (1 - 0.7f * along);   /* half the blade's width, narrowing to its tip */
-                float edge = (half - off * d) / 1.5f;          /* about a pixel and a half of soft edge */
-                if (edge > 0) a = fmaxf(a, fminf(1, edge));
-            }
-            /* the disc, a keyhole cut in it */
-            float de = (R - d) / 1.2f;
-            if (de > 0) {
-                float hx = dx - R * 0.22f, hy = dy + R * 0.02f;
-                int hole = (hx * hx + hy * hy < (R * 0.16f) * (R * 0.16f))
-                           || (hy > 0 && hy < R * 0.42f && fabsf(hx) < R * (0.07f + 0.12f * hy / (R * 0.42f)));
-                if (!hole) a = fmaxf(a, fminf(1, de));
-            }
-            /* the progress: a thin ring filling clockwise from the top */
-            float ring = R * 2.18f;
-            if (fabsf(d - ring) < 1.6f) {
-                float ang = atan2f(dx, -dy);
-                if (ang < 0) ang += 2 * 3.14159265f;
-                float full = sp_pct / 100.f * 2 * 3.14159265f;
-                a = fmaxf(a, ang <= full ? 0.95f : 0.14f);
-            }
-            if (sp_text)
-                a = fmaxf(a, sp_text[y * SPLASH + x] / 255.f * (y > SPLASH - 60 ? 0.8f : 1.f) * ease_out((t - 0.7f) / 0.9f));
-            a *= fade;
-            uint8_t A = (uint8_t)(a * 255);
-            sp_px[y * SPLASH + x] = ((uint32_t)A << 24) | ((uint32_t)(cr * A) << 16) | ((uint32_t)(cg * A) << 8) | (uint32_t)(cb * A);
-        }
-    POINT src = {0, 0};
-    SIZE size = {SPLASH, SPLASH};
-    BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    UpdateLayeredWindow(w, NULL, NULL, &size, sp_dc, &src, 0, &bf, ULW_ALPHA);
-}
-
-static LRESULT CALLBACK splash_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
-{
-    switch (msg) {
-    case WM_TIMER:
-        if (wp == 1) {
-            sp_frame(w);
-            if (sp_done && sp_ok && GetTickCount() - sp_t_done > 950) {
-                wchar_t exe[MAX_PATH];
-                _snwprintf(exe, MAX_PATH, L"%ls\\%ls", target, APP_EXE);
-                ShellExecuteW(NULL, L"open", exe, NULL, target, SW_SHOWNORMAL);
-                DestroyWindow(w);
-            }
-        } else if (wp == 2) {                               /* the bloom is under way: install */
-            KillTimer(w, 2);
-            HANDLE th = CreateThread(NULL, 0, install_thread, NULL, 0, NULL);
-            if (th)
-                CloseHandle(th);
-            else
-                PostMessageW(w, WM_DONE, 0, 0);
-        }
-        return 0;
-    case WM_PROGRESS: {
-        sp_pct = (int)wp;
-        wchar_t *what = (wchar_t *)lp;
-        if (what) {
-            wcsncpy(sp_status, what, 95);
-            free(what);
-            sp_words();
-        }
-        return 0;
-    }
-    case WM_DONE:
-        sp_done = 1;
-        sp_ok = (int)wp;
-        sp_t_done = GetTickCount();
-        if (sp_ok) {
-            sp_pct = 100;
-            wcscpy(sp_status, updating ? L"Updated." : L"Installed.");
-            sp_words();
-        } else {
-            MessageBoxW(w, done_text, TITLE, MB_OK | MB_ICONWARNING);
-            DestroyWindow(w);
-        }
-        return 0;
-    case WM_NCHITTEST:                                      /* it can be dragged anywhere */
-        return HTCAPTION;
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcW(w, msg, wp, lp);
-}
-
-static int splash(HINSTANCE inst)
-{
-    wchar_t dir[MAX_PATH];
-    default_dir(dir);                                       /* sets updating for an earlier install */
-    if (!GetFullPathNameW(dir, MAX_PATH, target, NULL))
-        return 1;
-    want_skins = 1;
-    want_desktop = 1;
-    WNDCLASSW wc;
-    ZeroMemory(&wc, sizeof wc);
-    wc.lpfnWndProc = splash_proc;
-    wc.hInstance = inst;
-    wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
-    wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    wc.lpszClassName = L"LimbusPrivateServerSplash";
-    RegisterClassW(&wc);
-    int sx = GetSystemMetrics(SM_CXSCREEN), sy = GetSystemMetrics(SM_CYSCREEN);
-    win = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST, wc.lpszClassName, TITLE, WS_POPUP,
-                          (sx - SPLASH) / 2, (sy - SPLASH) / 2, SPLASH, SPLASH, NULL, NULL, inst, NULL);
-    if (!win)
-        return window(inst);                                /* no see-through window here: the plain one */
-    BITMAPINFO bi = {0};
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = SPLASH;
-    bi.bmiHeader.biHeight = -SPLASH;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    sp_dc = CreateCompatibleDC(NULL);
-    sp_bmp = CreateDIBSection(sp_dc, &bi, DIB_RGB_COLORS, (void **)&sp_px, NULL, 0);
-    if (!sp_bmp) {
-        DestroyWindow(win);
-        return window(inst);
-    }
-    SelectObject(sp_dc, sp_bmp);
-    wcscpy(sp_status, updating ? L"Updating..." : L"Installing...");
-    sp_words();
-    sp_t0 = GetTickCount();
-    sp_frame(win);
-    ShowWindow(win, SW_SHOWNORMAL);
-    SetTimer(win, 1, 33, NULL);                             /* about 30 frames a second */
-    SetTimer(win, 2, 900, NULL);
-    MSG m;
-    while (GetMessageW(&m, NULL, 0, 0) > 0) {
-        TranslateMessage(&m);
-        DispatchMessageW(&m);
-    }
-    free(sp_text);
-    DeleteObject(sp_bmp);
-    DeleteDC(sp_dc);
-    return sp_ok ? 0 : 1;
 }
 
 /* The argument after flag in cmdline (quoted or not), into out. */
@@ -1164,7 +1144,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdline, int show)
         return rc;
     }
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    int rc = wcsstr(cmdline, L"--options") ? window(inst) : splash(inst);
+    int rc = window(inst);
     CoUninitialize();
     return rc;
 }
