@@ -2,8 +2,8 @@
  *
  * Starts the server out of sight (no console window), shows a small splash while it comes up,
  * and opens a plain Windows window (native controls, nothing custom): play here or on a
- * friend's server, host for friends, the mod menu (Edge as an app, on a profile of its own kept
- * off the network), the logs, GitHub. The server stops itself once the window is closed and
+ * friend's server, host for friends, the mod menu (menu.py, the same terminal menu as on Linux,
+ * on the package's own Python in a console window of its own), the logs, GitHub. The server stops itself once the window is closed and
  * Limbus isn't running.
  *
  *   --restart     wait for the running server to stop, start it again, open nothing
@@ -162,27 +162,6 @@ static int game_data_error(void)
     return 1;
 }
 
-static int find_edge(wchar_t *out, DWORD cap)
-{
-    static const wchar_t *key = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\msedge.exe";
-    HKEY roots[] = {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER};
-    for (int i = 0; i < 2; i++) {
-        DWORD size = cap * sizeof(wchar_t);
-        if (RegGetValueW(roots[i], key, NULL, RRF_RT_REG_SZ, NULL, out, &size) == ERROR_SUCCESS && exists(out))
-            return 1;
-    }
-    static const wchar_t *bases[] = {L"ProgramFiles(x86)", L"ProgramFiles", L"LOCALAPPDATA"};
-    for (int i = 0; i < 3; i++) {
-        wchar_t base[MAX_PATH];
-        DWORD n = GetEnvironmentVariableW(bases[i], base, MAX_PATH);
-        if (n == 0 || n >= MAX_PATH)
-            continue;
-        if (_snwprintf(out, cap, L"%ls\\Microsoft\\Edge\\Application\\msedge.exe", base) > 0 && exists(out))
-            return 1;
-    }
-    return 0;
-}
-
 /* ---- the splash: icon, name and a thin line while the server starts, in the theme's colours ---- */
 
 static HWND splash;
@@ -219,7 +198,8 @@ static COLORREF theme_hex(const char *text, const char *key, COLORREF fallback)
     return RGB((v >> 16) & 255, (v >> 8) & 255, v & 255);
 }
 
-/* The mod menu's Appearance setting (server\theme.json): background and accent. Black if unset. */
+/* An older mod menu's Appearance setting (server\theme.json), if one was saved: background and accent.
+ * Black if unset. */
 static void splash_theme(void)
 {
     wchar_t path[MAX_PATH];
@@ -363,11 +343,10 @@ static void splash_close(void)
 
 /* ---------------------------------------------------------------- the window
  * A plain Windows window, nothing custom: what the server's /launcher API does (play here or on a
- * friend's server, host for friends, logs, quit), the mod menu (the server's /tweak page, in
- * Edge as an app) and the source on GitHub. It asks the server for its state every second, which
+ * friend's server, host for friends, logs, quit), the mod menu (menu.py in a console) and the
+ * source on GitHub. It asks the server for its state every second, which
  * also tells the server the window is open (it stops itself once it's gone and Limbus is closed). */
 static const wchar_t *GITHUB = L"https://github.com/paladiga484";
-static const wchar_t *TWEAK = L"http://127.0.0.1:3000/tweak";
 enum { ID_STATUS = 100, ID_PLAY, ID_JOINPLAY, ID_CANCEL, ID_HOST, ID_TOKEN, ID_SAVE, ID_TEST, ID_HOSTING,
        ID_HOSTADDR, ID_MODMENU, ID_LOGS, ID_GITHUB, ID_QUIT, ID_MANAGER, ID_SKINS, ID_TIMER = 1 };
 enum { WM_SKINS_READY = WM_APP + 5 };
@@ -532,21 +511,27 @@ static void load_join(void)
     }
 }
 
+static wchar_t python_exe[MAX_PATH], pythonw_exe[MAX_PATH];
+
+/* The mod menu: package\menu.py (package/limbus-menu.py) on the package's own Python, full screen in a
+ * console window of its own - accounts, IDs, items, skins, buffs, Mirror Dungeon, the server's settings. */
 static void open_mod_menu(void)
 {
-    wchar_t edge[MAX_PATH], local[MAX_PATH], args[2048];
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
-    if (n > 0 && n < MAX_PATH && find_edge(edge, MAX_PATH)
-        && _snwprintf(args, 2048,
-               L"--app=%ls --user-data-dir=\"%ls\\LimbusPrivateServer\\window\" --window-size=1200,820 "
-               L"--no-first-run --no-default-browser-check --disable-sync --disable-background-networking "
-               L"--disable-breakpad --disable-component-update --disable-domain-reliability "
-               L"--disable-client-side-phishing-detection "
-               L"--disable-features=msEdgeEnableSmartScreen,EdgeCollections,EdgeDiscoverFeature",
-               TWEAK, local) > 0
-        && (INT_PTR)ShellExecuteW(NULL, L"open", edge, args, NULL, SW_SHOWNORMAL) > 32)
+    wchar_t cmd[MAX_PATH * 3];
+    if (!python_exe[0] || !exists(python_exe)
+        || _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" -I -X utf8 \"%lsmenu.py\"", python_exe, here) < 0) {
+        MessageBoxW(win, L"The mod menu needs the package's own Python (the python folder), which isn't here. "
+                    L"Install the full package again.", TITLE, MB_OK | MB_ICONWARNING);
         return;
-    ShellExecuteW(NULL, L"open", TWEAK, NULL, NULL, SW_SHOWNORMAL);
+    }
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    ZeroMemory(&si, sizeof si);
+    si.cb = sizeof si;
+    if (CreateProcessW(python_exe, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, here, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
 }
 
 /* ---- skins: limbus-skins on the package's own Python (python\), as play.sh does on Linux ----
@@ -554,7 +539,6 @@ static void open_mod_menu(void)
  * limbus-skins update - minutes, once), the client patch set for them, and a watcher that takes
  * them out once Limbus closes. The game's own files are never changed. A skins problem never
  * stops you playing: you're asked whether to play without them. */
-static wchar_t python_exe[MAX_PATH], pythonw_exe[MAX_PATH];
 static volatile LONG skins_busy;
 
 static int have_skins(void)
@@ -1749,7 +1733,7 @@ static void con_help(void)
     outf("  %s%sHow it works%s\n"
          "  Type a number and Enter. Play starts Limbus through Steam and attaches the patch; once\n"
          "  it's in, this menu opens by itself (the window's Manager button opens it any time). The\n"
-         "  mod menu (05) holds the server's settings while it runs. Hosting for friends works over\n"
+         "  mod menu (05) holds accounts, IDs, items, skins and the server's settings. Hosting works over\n"
          "  Tailscale only.\n\n"
          "  U checks GitHub for a newer release and installs it when you say so, after the server\n"
          "  has checked the download against its checksums. The menu also asks by itself when it\n"

@@ -14,9 +14,9 @@ public sealed record AutoUpdateRequest(bool On);
 public sealed record UpdateCheckRequest(bool Force);
 
 /// <summary>
-/// The Windows app's window, served at GET /launcher: play here or on a friend's server, host
-/// for friends, open the mod menu, quit. It starts programs, so it exists only when the package
-/// turns it on, and like the mod menu it only answers the machine the server runs on.
+/// The Windows app's API (App/launcher.c, and the menu's --app): play here or on a friend's server,
+/// host for friends, logs, updates, quit. There is no page. It starts programs, so it exists only
+/// when the package turns it on, and like the menu's API it only answers the machine the server runs on.
 /// </summary>
 [ApiController]
 [Route("launcher")]
@@ -24,9 +24,6 @@ public sealed record UpdateCheckRequest(bool Force);
 [LauncherEnabled]
 public sealed class LauncherController(Config config, LauncherService launcher, Updater updater) : ControllerBase
 {
-    [HttpGet("")]
-    public ContentResult Page() => Content(LauncherPage.Html, "text/html; charset=utf-8");
-
     /// <summary>The app's icon (icon.png beside Config.json), for the window and its taskbar button.</summary>
     [HttpGet("icon")]
     public IActionResult Icon()
