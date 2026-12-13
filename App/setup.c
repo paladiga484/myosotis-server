@@ -217,6 +217,75 @@ static void progress(int pct, const wchar_t *what)
         PostMessageW(win, WM_PROGRESS, (WPARAM)pct, (LPARAM)_wcsdup(what));
 }
 
+/* limbus-skins build on the package's own Python, its lines shown as the status while it works (it
+ * reads the game's own files: several minutes, once). Its exit code, or -1. */
+static int skins_build(const wchar_t *dir, DWORD ms)
+{
+    wchar_t py[MAX_PATH], cmd[1024];
+    if (_snwprintf(py, MAX_PATH, L"%ls\\python\\python.exe", dir) < 0 || !file_exists(py)
+        || _snwprintf(cmd, 1024, L"\"%ls\" -I -X utf8 -m limbus_skins build", py) < 0)
+        return -1;
+    SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+    HANDLE rd, wr;
+    if (!CreatePipe(&rd, &wr, &sa, 0))
+        return -1;
+    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    ZeroMemory(&si, sizeof si);
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = si.hStdError = wr;
+    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    BOOL ok = CreateProcessW(py, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, dir, &si, &pi);
+    CloseHandle(wr);
+    if (!ok) {
+        CloseHandle(rd);
+        return -1;
+    }
+    CloseHandle(pi.hThread);
+    DWORD start = GetTickCount(), got;
+    char buf[4096], line[512];
+    int len = 0, lines = 0;
+    while (ReadFile(rd, buf, sizeof buf, &got, NULL) && got > 0) {
+        for (DWORD i = 0; i < got; i++) {
+            char c = buf[i];
+            if (c != '\n' && c != '\r') {
+                if (len < (int)sizeof line - 1)
+                    line[len++] = c;
+                continue;
+            }
+            line[len] = 0;
+            char *t = line;
+            while (*t == ' ')
+                t++;
+            if (*t) {
+                wchar_t w[200], say[260];
+                int n = MultiByteToWideChar(CP_UTF8, 0, t, -1, w, 200);
+                if (n <= 0)
+                    w[0] = 0;
+                w[199] = 0;
+                if (wcslen(w) > 90)
+                    wcscpy(w + 87, L"...");
+                lines++;
+                _snwprintf(say, 260, L"Building the skins (once, a few minutes): %ls", w);
+                progress(92 + (lines / 25 < 7 ? lines / 25 : 7), say);
+            }
+            len = 0;
+        }
+        if (GetTickCount() - start > ms)
+            break;
+    }
+    CloseHandle(rd);
+    DWORD code = (DWORD)-1;
+    if (WaitForSingleObject(pi.hProcess, GetTickCount() - start > ms ? 0 : ms - (GetTickCount() - start)) == WAIT_OBJECT_0)
+        GetExitCodeProcess(pi.hProcess, &code);
+    else
+        TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hProcess);
+    return (int)code;
+}
+
 /* Bytes [from, from+n) of this file into out, through SHA-256; 1 when the hash is want. */
 static int copy_checked(uint64_t from, uint64_t n, const wchar_t *out, const unsigned char *want, uint64_t stop_at)
 {
@@ -485,13 +554,22 @@ static int install(void)
         RegCloseKey(k);
     }
 
-    /* 6. the skins: every one on, when asked (they're built on first Play) */
+    /* 6. the skins: every one on, when asked, then built now (the window only; the package tests use
+     * --silent) so the first Play just plays. A build that can't finish here is done on the first Play. */
     wchar_t note[300] = L"";
+    int built = 0;
     if (want_skins && !updating) {
         progress(92, L"Turning the skins on...");
         int rc = skins(target, L"on all", 120000);
         if (rc != 0)
             _snwprintf(note, 300, L"\n\nThe skins couldn't be turned on (code %d) - open the app's Skins window to pick them.", rc);
+    }
+    if (!silent && (want_skins || updating)) {
+        progress(92, L"Building the skins (once, a few minutes)...");
+        built = skins_build(target, 45 * 60 * 1000) == 0;
+        if (!built && !note[0])
+            _snwprintf(note, 300, L"\n\nThe skins weren't built here (is Limbus installed and started once?): "
+                       L"the first Play builds them.");
     }
     progress(100, L"Done.");
     if (updating) {
@@ -499,9 +577,9 @@ static int install(void)
         return 1;
     }
     _snwprintf(done_text, 1024,
-               L"Installed in\n%ls\n\nOpen Limbus Private Server from the Start menu%ls and press Play. The first Play "
-               L"with skins builds them - that takes a few minutes, once.%ls",
-               target, want_desktop ? L" or your desktop" : L"", note);
+               L"Installed in\n%ls\n\nOpen Limbus Private Server from the Start menu%ls and press Play.%ls%ls",
+               target, want_desktop ? L" or your desktop" : L"",
+               built ? L" Your skins are built and ready." : L"", note);
     return 1;
 }
 
