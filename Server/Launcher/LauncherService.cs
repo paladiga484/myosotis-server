@@ -25,14 +25,14 @@ public sealed partial class LauncherService(
 
     private readonly Lock _gate = new();
     private Process? _inject;
-    private DateTime _lastSeen = DateTime.UtcNow.AddSeconds(60);   // the window gets a minute to open
+    private DateTime _lastSeen = DateTime.UtcNow.AddSeconds(60);   // the app gets a minute to open its menu
 
     public string Mode { get; private set; } = "";
     public string Phase { get; private set; } = "idle";             // idle launching waiting attaching attached failed
     public string Message { get; private set; } = "";
     public bool Offline => _offline is not null;
 
-    /// <summary>The window is open: it asks for the state every second.</summary>
+    /// <summary>The app is open: it asks for the state every few seconds.</summary>
     public void Seen() => _lastSeen = DateTime.UtcNow;
 
     public static bool GameRunning() => Process.GetProcessesByName("LimbusCompany").Length > 0;
@@ -409,7 +409,7 @@ public sealed partial class LauncherService(
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
                 if (DateTime.UtcNow - _lastSeen < idle || HostingAddress is not null || Busy || GameRunning())
                     continue;
-                logger.LogInformation("Launcher: window closed and Limbus not running - stopping the server");
+                logger.LogInformation("Launcher: the app closed and Limbus not running - stopping the server");
                 lifetime.StopApplication();
                 return;
             }
