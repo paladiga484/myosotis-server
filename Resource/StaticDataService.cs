@@ -385,8 +385,10 @@ public sealed class StaticDataService
         return null;
     }
 
-    /// <summary>Chapters of our own (Purgatorio: part 2, its Cantos 201-207, their stages 20101, 20201...).</summary>
-    public static readonly (int Part, int Subchapter)[] OwnSubchapters = [(2, 201), (2, 202), (2, 203), (2, 204), (2, 205), (2, 206), (2, 207)];
+    /// <summary>Chapters of our own (Purgatorio: part 2, its Cantos 201-207, their stages 20101, 20201...;
+    /// What if?: part 3, its chapters 301-309).</summary>
+    public static readonly (int Part, int Subchapter)[] OwnSubchapters =
+        [.. Enumerable.Range(201, 7).Select(c => (2, c)), .. Enumerable.Range(301, 9).Select(c => (3, c))];
 
     private static IReadOnlyList<MainChapterStateFormat> BuildMainChapterStates(IReadOnlyList<int> unlockCodeIds)
     {
