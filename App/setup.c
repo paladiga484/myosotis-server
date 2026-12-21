@@ -79,6 +79,18 @@ enum { WM_PROGRESS = WM_APP + 1, WM_DONE };
 
 static HWND win, bar, status_label, dir_edit, install_btn, close_btn, browse_btn, skins_box, desktop_box;
 static HFONT ui_font, title_font;
+
+/* The look: the sun panel's warm near-black, cream text, one amber accent. */
+#define C_SIDE RGB(24, 21, 19)
+#define C_FIELD RGB(35, 31, 28)
+#define C_LINE RGB(70, 61, 52)
+#define C_TEXT RGB(232, 218, 190)
+#define C_DIM RGB(150, 139, 118)
+#define C_ACCENT RGB(222, 170, 86)
+#define C_ACCENT_DOWN RGB(184, 138, 66)
+static HBRUSH side_brush, field_brush;
+static HWND title_label, skins_text, desktop_text;
+enum { ID_SKINS_TEXT = 300, ID_DESKTOP_TEXT };
 static wchar_t self_path[MAX_PATH];
 static int silent, finished, updating, auto_update, busy;
 static DWORD parent_pid;                /* --parent: the app, which closes before the update starts */
@@ -1190,7 +1202,7 @@ static void sun_say(const wchar_t *what)
 
 static HWND control(const wchar_t *cls, const wchar_t *text, DWORD style, int x, int y, int w, int h, int id)
 {
-    HWND c = CreateWindowExW(wcscmp(cls, L"EDIT") == 0 ? WS_EX_CLIENTEDGE : 0, cls, text,
+    HWND c = CreateWindowExW(0, cls, text,
                              WS_CHILD | WS_VISIBLE | style, x, y, w, h, win, (HMENU)(INT_PTR)id, NULL, NULL);
     SendMessageW(c, WM_SETFONT, (WPARAM)ui_font, TRUE);
     return c;
@@ -1255,6 +1267,8 @@ static void set_busy(int on)
     EnableWindow(dir_edit, !on);
     EnableWindow(skins_box, !on);
     EnableWindow(desktop_box, !on);
+    EnableWindow(skins_text, !on);
+    EnableWindow(desktop_text, !on);
 }
 
 /* What was typed: a full path, no trailing backslash; 0 if it isn't one. */
@@ -1318,6 +1332,39 @@ static void open_app(void)
         ShellExecuteW(NULL, L"open", exe, NULL, target, SW_SHOWNORMAL);
 }
 
+/* A control's rectangle in the window, grown by `by` on every side. */
+static RECT around(HWND c, int by)
+{
+    RECT r;
+    GetWindowRect(c, &r);
+    MapWindowPoints(NULL, win, (POINT *)&r, 2);
+    InflateRect(&r, by, by);
+    return r;
+}
+
+/* Install (amber), the others (dark, a thin line round them); greyed while they can't be pressed. */
+static void draw_button(const DRAWITEMSTRUCT *d)
+{
+    int primary = d->hwndItem == install_btn, off = d->itemState & ODS_DISABLED, down = d->itemState & ODS_SELECTED;
+    COLORREF fill = primary ? (off ? C_LINE : down ? C_ACCENT_DOWN : C_ACCENT) : (down ? C_SIDE : C_FIELD);
+    HBRUSH b = CreateSolidBrush(fill);
+    FillRect(d->hDC, &d->rcItem, b);
+    DeleteObject(b);
+    if (!primary || (d->itemState & ODS_FOCUS)) {
+        HBRUSH line = CreateSolidBrush(d->itemState & ODS_FOCUS ? C_ACCENT : C_LINE);
+        FrameRect(d->hDC, &d->rcItem, line);
+        DeleteObject(line);
+    }
+    wchar_t text[64];
+    GetWindowTextW(d->hwndItem, text, 64);
+    SetBkMode(d->hDC, TRANSPARENT);
+    SetTextColor(d->hDC, primary ? (off ? C_DIM : C_SIDE) : (off ? C_DIM : C_TEXT));
+    HGDIOBJ was = SelectObject(d->hDC, primary ? title_font : ui_font);
+    RECT r = d->rcItem;
+    DrawTextW(d->hDC, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | (d->itemState & ODS_NOACCEL ? DT_HIDEPREFIX : 0));
+    SelectObject(d->hDC, was);
+}
+
 static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -1325,9 +1372,21 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         if (HIWORD(wp) != BN_CLICKED)
             break;
         switch (LOWORD(wp)) {
+        case ID_SKINS_TEXT:                                 /* a box's words tick it too */
+        case ID_DESKTOP_TEXT: {
+            HWND box = LOWORD(wp) == ID_SKINS_TEXT ? skins_box : desktop_box;
+            if (IsWindowEnabled(box))
+                SendMessageW(box, BM_SETCHECK, SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED ? BST_UNCHECKED
+                                                                                                  : BST_CHECKED, 0);
+            return 0;
+        }
         case ID_BROWSE:
             browse();
             return 0;
+        case IDOK:                                          /* Enter */
+            if (!IsWindowEnabled(install_btn))
+                return 0;
+            /* fall through */
         case ID_INSTALL:
             if (finished) {
                 open_app();
@@ -1358,6 +1417,10 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
     case WM_TIMER:
         sun_frame();
         {
+            RECT br = around(bar, 1);
+            InvalidateRect(w, &br, FALSE);
+        }
+        {
             RECT pr = {0, 0, sun_w, sun_h};
             InvalidateRect(w, &pr, FALSE);
         }
@@ -1366,7 +1429,7 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         RECT r;
         GetClientRect(w, &r);
         r.left = sun_w;
-        FillRect((HDC)wp, &r, GetSysColorBrush(COLOR_BTNFACE));
+        FillRect((HDC)wp, &r, side_brush);
         return 1;
     }
     case WM_PAINT: {
@@ -1374,6 +1437,21 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         HDC dc = BeginPaint(w, &ps);
         if (sun_dc)
             BitBlt(dc, 0, 0, sun_w, sun_h, sun_dc, 0, 0, SRCCOPY);
+        HBRUSH line = CreateSolidBrush(C_LINE);
+        HWND framed[] = {GetDlgItem(w, ID_ABOUT), dir_edit, bar};
+        for (int i = 0; i < 3; i++) {                      /* the fields: dark, a thin line round them */
+            RECT r = around(framed[i], framed[i] == dir_edit ? S(5) : 1);
+            FillRect(dc, &r, framed[i] == bar ? side_brush : field_brush);
+            FrameRect(dc, &r, line);
+        }
+        DeleteObject(line);
+        RECT done = around(bar, 0);                         /* the bar itself, drawn here: amber as far as it got */
+        done.right = done.left + (done.right - done.left) * sun_pct / 100;
+        if (sun_pct > 0) {
+            HBRUSH amber = CreateSolidBrush(C_ACCENT);
+            FillRect(dc, &done, amber);
+            DeleteObject(amber);
+        }
         EndPaint(w, &ps);
         return 0;
     }
@@ -1403,6 +1481,8 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
             EnableWindow(dir_edit, FALSE);
             EnableWindow(skins_box, FALSE);
             EnableWindow(desktop_box, FALSE);
+            EnableWindow(skins_text, FALSE);
+            EnableWindow(desktop_text, FALSE);
             status(updating ? L"Updated." : L"Installed.");
             SetFocus(install_btn);
         } else {
@@ -1413,12 +1493,21 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
     case WM_CTLCOLORSTATIC:
-        if ((HWND)lp == GetDlgItem(w, ID_ABOUT)) {          /* the read-only page: white, like paper */
-            SetBkColor((HDC)wp, GetSysColor(COLOR_WINDOW));
-            return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORBTN:
+        if ((HWND)lp == GetDlgItem(w, ID_ABOUT) || (HWND)lp == dir_edit) {
+            SetBkColor((HDC)wp, C_FIELD);
+            SetTextColor((HDC)wp, IsWindowEnabled((HWND)lp) || (HWND)lp != dir_edit ? C_TEXT : C_DIM);
+            return (LRESULT)field_brush;
         }
         SetBkMode((HDC)wp, TRANSPARENT);
-        return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
+        SetBkColor((HDC)wp, C_SIDE);
+        SetTextColor((HDC)wp, (HWND)lp == title_label ? C_ACCENT
+                              : (HWND)lp == status_label || !IsWindowEnabled((HWND)lp) ? C_DIM : C_TEXT);
+        return (LRESULT)side_brush;
+    case WM_DRAWITEM:
+        draw_button((const DRAWITEMSTRUCT *)lp);
+        return TRUE;
     case WM_CLOSE:
         if (busy) {                                         /* a download stops; copying in doesn't */
             if (stoppable) {
@@ -1467,7 +1556,9 @@ static int window(HINSTANCE inst)
     wc.hInstance = inst;
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    wc.hbrBackground = NULL;                                /* WM_ERASEBKGND paints the right side */
+    wc.hbrBackground = NULL;
+    side_brush = CreateSolidBrush(C_SIDE);
+    field_brush = CreateSolidBrush(C_FIELD);                                /* WM_ERASEBKGND paints the right side */
     wc.lpszClassName = L"LimbusPrivateServerSetup";
     RegisterClassW(&wc);
     RECT r = {0, 0, S(WIN_W), S(WIN_H)};
@@ -1487,36 +1578,53 @@ static int window(HINSTANCE inst)
     sun_say(updating ? L"Ready to update." : L"Ready to install.");
     sun_frame();
     int x = S(PANEL_W) + S(20), cw = S(WIN_W) - x - S(20);
-    HWND t = control(L"STATIC", updating ? L"Update Limbus Private Server" : L"Limbus Private Server", SS_LEFT, x, S(14),
-                     cw, S(32), 0);
-    SendMessageW(t, WM_SETFONT, (WPARAM)title_font, TRUE);
-    HWND about = control(L"EDIT", ABOUT, ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_TABSTOP, x, S(52), cw, S(266), ID_ABOUT);
-    SendMessageW(about, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(S(6), S(6)));
+    HMODULE ux = LoadLibraryW(L"uxtheme.dll"), dwm = LoadLibraryW(L"dwmapi.dll");
+    typedef HRESULT (WINAPI *theme_fn)(HWND, LPCWSTR, LPCWSTR);
+    typedef HRESULT (WINAPI *dwm_fn)(HWND, DWORD, LPCVOID, DWORD);
+    theme_fn theme = ux ? (theme_fn)(void *)GetProcAddress(ux, "SetWindowTheme") : NULL;
+    dwm_fn dwm_set = dwm ? (dwm_fn)(void *)GetProcAddress(dwm, "DwmSetWindowAttribute") : NULL;
+    BOOL dark = TRUE;
+    if (dwm_set)                                          /* a dark title bar (Windows 10 2004 and later) */
+        dwm_set(win, 20, &dark, sizeof dark);
+    title_label = control(L"STATIC", updating ? L"Update Limbus Private Server" : L"Limbus Private Server", SS_LEFT, x,
+                          S(16), cw, S(32), 0);
+    SendMessageW(title_label, WM_SETFONT, (WPARAM)title_font, TRUE);
+    HWND about = control(L"EDIT", ABOUT, ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_TABSTOP, x + 1, S(56) + 1, cw - 2,
+                         S(262) - 2, ID_ABOUT);
+    SendMessageW(about, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(S(10), S(8)));
+    if (theme)
+        theme(about, L"DarkMode_Explorer", NULL);          /* its scroll bar dark too (Windows 10 and later) */
     control(L"STATIC", updating ? L"Installed in (your save, keys and friend settings stay):" : L"Install to:",
             SS_LEFT, x, S(330), cw, S(18), 0);
-    dir_edit = control(L"EDIT", dir, WS_TABSTOP | ES_AUTOHSCROLL, x, S(350), cw - S(96), S(24), ID_DIR);
-    browse_btn = control(L"BUTTON", L"&Browse...", WS_TABSTOP | BS_PUSHBUTTON, x + cw - S(88), S(349), S(88), S(26), ID_BROWSE);
-    skins_box = control(L"BUTTON", L"Turn every &skin on (pick them later in the menu's Skins && allies)",
-                        WS_TABSTOP | BS_AUTOCHECKBOX, x, S(384), cw, S(22), ID_SKINS);
-    desktop_box = control(L"BUTTON", L"A shortcut on the &desktop", WS_TABSTOP | BS_AUTOCHECKBOX, x, S(408), cw, S(22), ID_DESKTOP);
+    dir_edit = control(L"EDIT", dir, WS_TABSTOP | ES_AUTOHSCROLL, x + S(5), S(355), cw - S(106), S(18), ID_DIR);
+    browse_btn = control(L"BUTTON", L"&Browse...", WS_TABSTOP | BS_OWNERDRAW, x + cw - S(88), S(350), S(88), S(28), ID_BROWSE);
+    skins_box = control(L"BUTTON", L"", WS_TABSTOP | BS_AUTOCHECKBOX, x, S(388), S(18), S(20), ID_SKINS);
+    skins_text = control(L"STATIC", L"Turn every skin on (pick them later in the menu's Skins && allies)", SS_LEFT | SS_NOTIFY,
+                         x + S(22), S(390), cw - S(22), S(18), ID_SKINS_TEXT);
+    desktop_box = control(L"BUTTON", L"", WS_TABSTOP | BS_AUTOCHECKBOX, x, S(412), S(18), S(20), ID_DESKTOP);
+    desktop_text = control(L"STATIC", L"A shortcut on the desktop", SS_LEFT | SS_NOTIFY, x + S(22), S(414), cw - S(22), S(18),
+                           ID_DESKTOP_TEXT);
     CheckDlgButton(win, ID_SKINS, BST_CHECKED);
     CheckDlgButton(win, ID_DESKTOP, BST_CHECKED);
-    bar = CreateWindowExW(0, PROGRESS_CLASSW, NULL, WS_CHILD | WS_VISIBLE, x, S(442), cw, S(18), win, (HMENU)ID_BAR, inst, NULL);
+    bar = CreateWindowExW(0, PROGRESS_CLASSW, NULL, WS_CHILD, x + 1, S(446) + 1, cw - 2, S(8) - 2,  /* kept hidden: */
+                          win, (HMENU)ID_BAR, inst, NULL);                       /* WM_PAINT draws it */
     SendMessageW(bar, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
     status_label = control(L"STATIC", auto_update ? L"Waiting for the app to close..."
                                                   : L"Ready. Limbus should have been started once through Steam.",
                            SS_LEFT, x, S(464), cw, S(18), ID_STATUS);
-    install_btn = control(L"BUTTON", updating ? L"&Update" : L"&Install", WS_TABSTOP | BS_DEFPUSHBUTTON,
-                          x + cw - S(212), S(496), S(104), S(30), ID_INSTALL);
+    install_btn = control(L"BUTTON", updating ? L"&Update" : L"&Install", WS_TABSTOP | BS_OWNERDRAW,
+                          x + cw - S(232), S(492), S(124), S(34), ID_INSTALL);
     if (updating) {                                       /* the choices made at install time stand */
         ShowWindow(skins_box, SW_HIDE);
         ShowWindow(desktop_box, SW_HIDE);
+        ShowWindow(skins_text, SW_HIDE);
+        ShowWindow(desktop_text, SW_HIDE);
     }
     if (auto_update) {
         EnableWindow(dir_edit, FALSE);
         EnableWindow(browse_btn, FALSE);
     }
-    close_btn = control(L"BUTTON", L"Cancel", WS_TABSTOP | BS_PUSHBUTTON, x + cw - S(104), S(496), S(104), S(30), ID_CLOSE);
+    close_btn = control(L"BUTTON", L"Cancel", WS_TABSTOP | BS_OWNERDRAW, x + cw - S(100), S(492), S(100), S(34), ID_CLOSE);
     ShowWindow(win, SW_SHOWNORMAL);
     SetForegroundWindow(win);
     SetFocus(install_btn);
