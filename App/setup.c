@@ -274,7 +274,7 @@ static int skins_build(const wchar_t *dir, DWORD ms)
                 if (wcslen(w) > 90)
                     wcscpy(w + 87, L"...");
                 lines++;
-                _snwprintf(say, 260, L"Building the skins (once, a few minutes): %ls", w);
+                _snwprintf(say, 260, L"Building the custom IDs (once, a few minutes): %ls", w);
                 progress(92 + (lines / 25 < 7 ? lines / 25 : 7), say);
             }
             len = 0;
@@ -767,7 +767,7 @@ static void newer_skins(const wchar_t *stage, const wchar_t *tmp, wchar_t *note)
     MultiByteToWideChar(CP_UTF8, 0, newest, -1, wnew, 64);
     MultiByteToWideChar(CP_UTF8, 0, have, -1, whave, 64);
     wchar_t what[120];
-    _snwprintf(what, 120, L"Downloading the skins (limbus-skins %ls)", wnew);
+    _snwprintf(what, 120, L"Downloading the custom IDs (limbus-skins %ls)", wnew);
     release_url(url, L"limbus-skins", name);
     if (_snwprintf(whl, MAX_PATH, L"%lslps-skins-%lu.whl", tmp, (unsigned long)GetCurrentProcessId()) < 0
         || _snwprintf(dir, MAX_PATH, L"%ls\\wheel", stage) < 0 || _snwprintf(aside, MAX_PATH, L"%ls\\aside", stage) < 0)
@@ -783,7 +783,7 @@ static void newer_skins(const wchar_t *stage, const wchar_t *tmp, wchar_t *note)
         DeleteFileW(whl);
         return;
     }
-    progress(47, L"Unpacking the skins...");
+    progress(47, L"Unpacking the custom IDs...");
     remove_tree(dir);
     CreateDirectoryW(dir, NULL);
     char whl8[MAX_PATH * 4];
@@ -930,16 +930,16 @@ static int install(void)
      * --silent) so the first Play just plays. A build that can't finish here is done on the first Play. */
     int built = 0;
     if (want_skins && !updating) {
-        progress(92, L"Turning the skins on...");
+        progress(92, L"Turning the custom IDs on...");
         int rc = skins(target, L"on all", 120000);
         if (rc != 0 && !note[0])
-            _snwprintf(note, 400, L"\n\nThe skins couldn't be turned on (code %d): pick them in the menu's Skins & allies.", rc);
+            _snwprintf(note, 400, L"\n\nThe custom IDs couldn't be turned on (code %d): pick them in the menu's Custom IDs & allies.", rc);
     }
     if (!silent) {
-        progress(92, L"Building the skins (once, a few minutes)...");
+        progress(92, L"Building the custom IDs (once, a few minutes)...");
         built = skins_build(target, 45 * 60 * 1000) == 0;
         if (!built && !note[0])
-            _snwprintf(note, 400, L"\n\nThe skins weren't built here (is Limbus installed and started once?): "
+            _snwprintf(note, 400, L"\n\nThe custom IDs weren't built here (is Limbus installed and started once?): "
                        L"the first Play builds them.");
     }
     progress(100, L"Done.");
@@ -950,9 +950,9 @@ static int install(void)
     }
     _snwprintf(done_text, 1024,
                L"Installed %ls in\r\n%ls\r\n\r\nOpen Limbus Private Server from the Start menu%ls: its menu has Play, "
-               L"the skins, accounts and everything else.%ls%ls",
+               L"the custom IDs, accounts and everything else.%ls%ls",
                installed[0] ? installed : L"", target, want_desktop ? L" or your desktop" : L"",
-               built ? L" Your skins are built and ready." : L"", note);
+               built ? L" Your custom IDs are built and ready." : L"", note);
     return 1;
 }
 
@@ -1027,7 +1027,7 @@ static int uninstall(const wchar_t *dir, int quiet)
     if (!quiet) {
         if (MessageBoxW(NULL, L"Remove Limbus Private Server?", TITLE, MB_YESNO | MB_ICONQUESTION) != IDYES)
             return 1;
-        keep = MessageBoxW(NULL, L"Keep your save, your keys and your skin choices, for a later install?\n\n"
+        keep = MessageBoxW(NULL, L"Keep your save, your keys and your custom ID choices, for a later install?\n\n"
                            L"Yes: keep them.   No: delete everything.", TITLE, MB_YESNO | MB_ICONQUESTION) == IDYES;
     }
     /* the game's own files as they ship (limbus-skins checks them), before its Python goes */
@@ -1295,20 +1295,20 @@ static const wchar_t *ABOUT =
     L"WHAT THIS IS\r\n"
     L"Your own Limbus Company server, on this computer: your own save, every identity, gacha, teams, "
     L"cosmetics and Mirror Dungeon. With it come the client patch, which points the game at your server "
-    L"instead of the official one, and limbus-skins, the skins and boss fights.\r\n\r\n"
+    L"instead of the official one, and limbus-skins, the custom IDs and boss fights.\r\n\r\n"
     L"WHAT INSTALL DOES\r\n"
-    L"Downloads the newest app and skins from GitHub (github.com/paladiga484), checks both against their "
+    L"Downloads the newest app and custom IDs from GitHub (github.com/paladiga484), checks both against their "
     L"checksums, puts them in the folder below for your Windows user only (no administrator) and builds "
-    L"the skins from your game. Then a Start-menu entry, a desktop shortcut if you want one, and an entry "
+    L"the custom IDs from your game. Then a Start-menu entry, a desktop shortcut if you want one, and an entry "
     L"in \"Installed apps\" to remove it again.\r\n\r\n"
     L"WHAT IT NEVER TOUCHES\r\n"
-    L"Your Steam copy of Limbus is never changed. Skins go into the game's download cache only while you "
+    L"Your Steam copy of Limbus is never changed. Custom IDs go into the game's download cache only while you "
     L"play, and the stock files are put back when you stop. Nothing is uploaded; the app only asks GitHub "
     L"for updates, and that can be turned off on its Update page.\r\n\r\n"
     L"BEFORE YOU INSTALL\r\n"
     L"Install Limbus through Steam and start it once, to the title screen, so its files are there.\r\n\r\n"
     L"AFTER\r\n"
-    L"Open \"Limbus Private Server\": its menu has Play, the skins, buffs, accounts, items and IDs, "
+    L"Open \"Limbus Private Server\": its menu has Play, the custom IDs, buffs, accounts, items and IDs, "
     L"hosting, logs and updates (U). Your save always stays.\r\n\r\n"
     L"PLAYING WITH FRIENDS\r\n"
     L"Install Tailscale on both computers; never open a router port. The host picks \"Host for "
@@ -1599,7 +1599,7 @@ static int window(HINSTANCE inst)
     dir_edit = control(L"EDIT", dir, WS_TABSTOP | ES_AUTOHSCROLL, x + S(5), S(355), cw - S(106), S(18), ID_DIR);
     browse_btn = control(L"BUTTON", L"&Browse...", WS_TABSTOP | BS_OWNERDRAW, x + cw - S(88), S(350), S(88), S(28), ID_BROWSE);
     skins_box = control(L"BUTTON", L"", WS_TABSTOP | BS_AUTOCHECKBOX, x, S(388), S(18), S(20), ID_SKINS);
-    skins_text = control(L"STATIC", L"Turn every skin on (pick them later in the menu's Skins && allies)", SS_LEFT | SS_NOTIFY,
+    skins_text = control(L"STATIC", L"Turn every custom ID on (pick them later in Custom IDs && allies)", SS_LEFT | SS_NOTIFY,
                          x + S(22), S(390), cw - S(22), S(18), ID_SKINS_TEXT);
     desktop_box = control(L"BUTTON", L"", WS_TABSTOP | BS_AUTOCHECKBOX, x, S(412), S(18), S(20), ID_DESKTOP);
     desktop_text = control(L"STATIC", L"A shortcut on the desktop", SS_LEFT | SS_NOTIFY, x + S(22), S(414), cw - S(22), S(18),

@@ -16,7 +16,7 @@ project, see [OpenLethe](https://github.com/LEAGUE-OF-NINE/OpenLethe/)
 
 Your Steam game files are never changed.
 
-Skins and new characters come built in ([limbus-skins](https://github.com/paladiga484/limbus-skins)).
+Custom IDs and new characters come built in ([limbus-skins](https://github.com/paladiga484/limbus-skins)).
 
 <details>
 <summary>Screenshots</summary>
